@@ -5,7 +5,7 @@ Talk to [Instinct](https://instinct.com), the WhatsApp assistant, from coding ag
 It drives **WhatsApp Web in a dedicated Chrome profile** over the Chrome DevTools Protocol. There is no unofficial WhatsApp client: WhatsApp sees a normal linked browser.
 
 > [!WARNING]
-> Unofficial. Not affiliated with Instinct, WhatsApp or Meta. Automating WhatsApp Web may break WhatsApp's terms of service, and it breaks whenever WhatsApp changes its markup. macOS only for now. CLI messages are in Spanish.
+> Unofficial. Not affiliated with Instinct, WhatsApp or Meta. Automating WhatsApp Web may break WhatsApp's terms of service, and it breaks whenever WhatsApp changes its markup. macOS only for now.
 
 ## How it works
 
