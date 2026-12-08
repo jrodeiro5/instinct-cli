@@ -1,0 +1,27 @@
+{
+  "name": "instinct-cli",
+  "version": "0.1.0",
+  "description": "Talk to Instinct (WhatsApp assistant) from coding agents, through WhatsApp Web in a dedicated Chrome profile",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "bin": {
+    "instinct": "./instinct.mjs"
+  },
+  "files": [
+    "instinct.mjs"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "os": [
+    "darwin"
+  ],
+  "repository": "github:jrodeiro5/instinct-cli",
+  "private": true,
+  "scripts": {
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "^26.0.0"
+  }
+}
