@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { findSecret, tagOf, header, parsePre, isPaused, rateError } from './instinct.mjs';
+import { findSecret, isWhatsApp, tagOf, header, parsePre, isPaused, rateError } from './instinct.mjs';
 
 assert.equal(header('claude', '1295'), '[claude #1295]');
 assert.equal(header('agy', '#x'), '[agy #x]');
@@ -22,4 +22,9 @@ assert.ok(findSecret('sk_live_' + 'A1'.repeat(10)));
 assert.equal(tagOf('#cli-test Got it.'), 'cli-test');
 assert.equal(tagOf('  #claude can you…?'), 'claude');
 assert.equal(tagOf('Hello without a tag'), null);
+assert.equal(isWhatsApp('https://web.whatsapp.com/'), true);
+assert.equal(isWhatsApp('https://web.whatsapp.com/send?phone=1'), true);
+assert.equal(isWhatsApp('https://web.whatsapp.com.evil.example/'), false);
+assert.equal(isWhatsApp('https://web.whatsapp.com@evil.example/'), false);
+assert.equal(isWhatsApp('about:blank'), false);
 console.log('ok');
