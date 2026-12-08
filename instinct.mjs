@@ -49,6 +49,9 @@ export function isPaused(msgs) {
 }
 
 // "#cli-test Got it…" -> "cli-test"; "#claude can you…?" -> "claude"
+// Exact origin: a prefix check would also accept https://web.whatsapp.com.evil.example or https://web.whatsapp.com@evil.example.
+export const isWhatsApp = (url) => URL.canParse(url) && new URL(url).origin === 'https://web.whatsapp.com';
+
 export const tagOf = (text) => /^#([\w-]+)/.exec((text || '').trim())?.[1] ?? null;
 const HANDLE_RE = /^term_[0-9a-f-]{36}$/;
 
@@ -118,7 +121,7 @@ async function withChat(fn, browser) {
   const own = !browser;
   browser ??= await getBrowser();
   try {
-    let page = (await browser.pages()).find((p) => p.url().startsWith('https://web.whatsapp.com'));
+    let page = (await browser.pages()).find((p) => isWhatsApp(p.url()));
     if (!page) { page = await browser.newPage(); await page.goto('https://web.whatsapp.com/'); }
     await page.waitForSelector('#pane-side', { timeout: 180_000 });
     if (!(await chatOpen(page))) {
@@ -269,7 +272,7 @@ function deliver(m) {
 // Every 30 s, check the Instinct chat and forward new messages that no wait is expecting.
 async function watchTick() {
   const browser = await getBrowser();
-  const page = (await browser.pages()).find((p) => p.url().startsWith('https://web.whatsapp.com'));
+  const page = (await browser.pages()).find((p) => isWhatsApp(p.url()));
   if (!page) return;
   const msgs = await withLock(() => withChat(readMsgs, browser));
   const prev = seenIds.load();
