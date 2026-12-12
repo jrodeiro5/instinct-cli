@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { findSecret, isWhatsApp, tagOf, header, parsePre, isPaused, rateError } from './instinct.mjs';
+import { findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, header, parsePre, isPaused, rateError } from './instinct.mjs';
 
 assert.equal(header('claude', '1295'), '[claude #1295]');
 assert.equal(header('agy', '#x'), '[agy #x]');
@@ -27,4 +27,18 @@ assert.equal(isWhatsApp('https://web.whatsapp.com/send?phone=1'), true);
 assert.equal(isWhatsApp('https://web.whatsapp.com.evil.example/'), false);
 assert.equal(isWhatsApp('https://web.whatsapp.com@evil.example/'), false);
 assert.equal(isWhatsApp('about:blank'), false);
+// #4: outgoing / echoed agent headers never match as incoming replies
+assert.equal(isIncoming({ dir: 'in', author: 'Instinct', text: '#676\nHere is the list' }), true);
+assert.equal(isIncoming({ dir: 'out', author: 'Instinct', text: '#676\nEcho' }), false);
+assert.equal(isIncoming({ dir: 'in', author: 'Instinct', text: '[agy #676]\nEchoed prompt' }), false);
+assert.equal(matchReply({ dir: 'in', author: 'Instinct', text: '[agy #676]\nEchoed prompt' }, '#676'), false);
+assert.equal(matchReply({ dir: 'in', author: 'Instinct', text: '#676\nAnswer' }, '#676'), true);
+assert.equal(matchReply({ dir: 'in', author: 'Instinct', text: '#1212\nOther thread' }, '#676'), false);
+const burst = collectBurst([
+  { id: '1', dir: 'in', author: 'Instinct', text: '#676\nPart 1' },
+  { id: '2', dir: 'in', author: 'Instinct', text: 'Part 2 without tag' },
+  { id: '3', dir: 'in', author: 'Instinct', text: '#1212\nOther thread' },
+  { id: '4', dir: 'out', author: 'Instinct', text: '#676\nOutgoing' },
+], new Set(), '#676');
+assert.deepEqual(burst.map((m) => m.id), ['1', '2']);
 console.log('ok');

@@ -53,6 +53,25 @@ export function isPaused(msgs) {
 export const isWhatsApp = (url) => URL.canParse(url) && new URL(url).origin === 'https://web.whatsapp.com';
 
 export const tagOf = (text) => /^#([\w-]+)/.exec((text || '').trim())?.[1] ?? null;
+export const isAgentHeader = (text) => /^\[[^\]]+\]/.test((text || '').trim());
+export const isIncoming = (m) =>
+  m?.dir !== 'out' && m?.author === CHAT && !isAgentHeader(m?.text);
+export const matchReply = (m, tag) => {
+  if (!isIncoming(m)) return false;
+  if (!tag) return true;
+  const norm = tag.startsWith('#') ? tag : `#${tag}`;
+  return tagOf(m.text) === norm.slice(1) || (m.text || '').includes(norm);
+};
+export const collectBurst = (msgs, seen, tag) => {
+  const want = tag ? String(tag).replace(/^#/, '') : null;
+  return msgs.filter((m) => {
+    if (seen.has(m.id) || !isIncoming(m)) return false;
+    if (!want) return true;
+    const t = tagOf(m.text);
+    // Keep messages for our tag and untagged follow-up chunks; drop other tags' threads.
+    return t === want || t === null;
+  });
+};
 const HANDLE_RE = /^term_[0-9a-f-]{36}$/;
 
 export function rateError(sends, now) {
@@ -154,13 +173,29 @@ const chatOpen = (page) => page.evaluate(isOpenFn, CHAT, NUMBER, USERNAME);
 
 // Only reads the messages WhatsApp has loaded in the DOM (the last few dozen).
 async function readMsgs(page) {
+  // Expand collapsed long replies ("Read more" / "Leer más") before extracting text (#3).
+  const expanded = await page.evaluate(() => {
+    const btns = [...document.querySelectorAll(
+      '#main [data-id] .read-more-button, #main [data-id] [data-testid="read-more-button"]'
+    )];
+    for (const b of btns) b.click();
+    return btns.length;
+  });
+  if (expanded) await new Promise((r) => setTimeout(r, 250));
+
   const raw = await page.evaluate(() => [...document.querySelectorAll('#main [data-id]')].map((r) => {
     const c = r.querySelector('[data-pre-plain-text]');
     if (!c) return null;
-    return { id: r.getAttribute('data-id'), pre: c.getAttribute('data-pre-plain-text'),
-      text: (c.querySelector('span.selectable-text') || c).innerText };
+    const id = r.getAttribute('data-id') || '';
+    const isOut = Boolean(r.querySelector('.message-out')) || id.startsWith('true_');
+    return {
+      id,
+      dir: isOut ? 'out' : 'in',
+      pre: c.getAttribute('data-pre-plain-text'),
+      text: (c.querySelector('span.selectable-text') || c).innerText,
+    };
   }).filter(Boolean));
-  return raw.map(({ id, pre, text }) => ({ id, ...parsePre(pre), text }));
+  return raw.map(({ id, dir, pre, text }) => ({ id, dir, ...parsePre(pre), text }));
 }
 
 // --- commands ---
@@ -235,7 +270,7 @@ async function cmdWait(o) {
   const cut = o.after ? start.findIndex((m) => m.id === o.after) : -1;
   const seen = new Set((cut >= 0 ? start.slice(0, cut + 1) : start).map((m) => m.id));
 
-  const fresh = (msgs) => msgs.filter((m) => !seen.has(m.id) && m.author === CHAT && (!tag || m.text.includes(tag)));
+  const fresh = (msgs) => msgs.filter((m) => !seen.has(m.id) && matchReply(m, tag));
   const now = fresh(start);
   if (now.length) return (markSeen(now), JSON.stringify(now, null, 1));
   while (Date.now() < deadline) {
@@ -243,7 +278,7 @@ async function cmdWait(o) {
     let got = fresh(await read());
     if (got.length) {
       await new Promise((r) => setTimeout(r, 10_000)); // Instinct often splits a reply into several messages
-      got = (await read()).filter((m) => !seen.has(m.id) && m.author === CHAT);
+      got = collectBurst(await read(), seen, tag);
       return (markSeen(got), JSON.stringify(got, null, 1));
     }
   }
@@ -280,7 +315,7 @@ async function watchTick() {
   for (const m of msgs) {
     if (seen.has(m.id)) continue;
     seen.add(m.id);
-    if (m.author === CHAT && !waiting.has(tagOf(m.text))) deliver(m);
+    if (isIncoming(m) && !waiting.has(tagOf(m.text))) deliver(m);
   }
   seenIds.save([...seen].slice(-500));
 }
