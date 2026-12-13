@@ -1,9 +1,28 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
+import { Client, StdioTransport, SKILLS_EXTENSION_ID } from '@prefecthq/fastmcp-ts/client';
 import puppeteer from 'puppeteer-core';
 import { findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, readMsgs, header, parsePre, isPaused, rateError, execCli } from './instinct.mjs';
 import { createMcpServer } from './mcp.mjs';
+
+const SKILL_CLIENT_OPTS = { capabilities: { extensions: { [SKILLS_EXTENSION_ID]: {} } } };
+const INSTINCT_SKILL_URI = 'skill://instinct/SKILL.md';
+
+/** @returns {Promise<number>} */
+function freeLoopbackPort() {
+  return new Promise((resolve, reject) => {
+    const s = createServer();
+    s.listen(0, '127.0.0.1', () => {
+      const addr = s.address();
+      const port = typeof addr === 'object' && addr ? addr.port : 0;
+      s.close(() => resolve(port));
+    });
+    s.on('error', reject);
+  });
+}
+
 
 assert.equal(header('claude', '1295'), '[claude #1295]');
 assert.equal(header('agy', '#x'), '[agy #x]');
@@ -64,14 +83,15 @@ assert.equal(sanitizeMediaId('../../etc/passwd'), '______etc_passwd');
 assert.equal(mediaExtFromMime('image/png'), 'png');
 assert.equal(mediaExtFromMime('image/webp'), 'webp');
 assert.equal(mediaExtFromMime('image/jpeg'), 'jpg');
-// FastMCP server + Skills over MCP catalog loads cleanly and answers stdio JSON-RPC
+// FastMCP server + Skills over MCP catalog loads cleanly and answers stdio JSON-RPC (legacy initialize)
 const mcpServer = await createMcpServer(execCli);
 assert.ok(mcpServer);
 const mcpOut = await new Promise((resolve, reject) => {
   const child = spawn(process.execPath, ['instinct.mjs', 'mcp'], { stdio: ['pipe', 'pipe', 'pipe'] });
   let out = '';
   let sentTools = false;
-  const timer = setTimeout(() => { child.kill(); reject(new Error(`instinct mcp timed out; stdout=${out.slice(0, 300)}`)); }, 10_000);
+  let sentSkills = false;
+  const timer = setTimeout(() => { child.kill(); reject(new Error(`instinct mcp timed out; stdout=${out.slice(0, 400)}`)); }, 15_000);
   child.stdout.on('data', (d) => {
     out += d;
     if (!sentTools && out.includes('"id":1')) {
@@ -79,15 +99,89 @@ const mcpOut = await new Promise((resolve, reject) => {
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }) + '\n');
     }
-    if (out.includes('"id":2')) { clearTimeout(timer); child.stdin.end(); resolve(out); }
+    if (sentTools && !sentSkills && out.includes('"id":2')) {
+      sentSkills = true;
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'skills/list', params: {} }) + '\n');
+    }
+    if (sentSkills && out.includes('"id":3')) { clearTimeout(timer); child.stdin.end(); resolve(out); }
   });
   child.on('error', (e) => { clearTimeout(timer); reject(e); });
-  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '1.0' } } }) + '\n');
+  child.stderr.on('data', () => {});
+  child.stdin.write(JSON.stringify({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '1.0' } },
+  }) + '\n');
 });
 assert.match(mcpOut, /io\.modelcontextprotocol\/skills/);
 assert.match(mcpOut, /instinct_status/);
 assert.match(mcpOut, /instinct_read/);
 assert.match(mcpOut, /instinct_send/);
+assert.match(mcpOut, /Skills require a modern connection|"code":-32601/);
+
+// Skills over MCP on stdio with modern (2026-07-28) negotiation
+{
+  const stdioClient = await Client.connect(
+    new StdioTransport(process.execPath, ['instinct.mjs', 'mcp']),
+    SKILL_CLIENT_OPTS
+  );
+  try {
+    assert.equal(stdioClient.getProtocolEra(), 'modern');
+    assert.equal(stdioClient.supportsSkills(), true);
+    const stdioSkills = await stdioClient.listSkills();
+    assert.equal(stdioSkills.length, 1);
+    assert.equal(stdioSkills[0].uri, INSTINCT_SKILL_URI);
+    assert.equal(stdioSkills[0].frontmatter?.name, 'instinct');
+    const stdioSkill = await stdioClient.getSkill(INSTINCT_SKILL_URI);
+    assert.equal(stdioSkill.uri, INSTINCT_SKILL_URI);
+    assert.equal(stdioSkill.frontmatter?.name, 'instinct');
+  } finally {
+    await stdioClient.close();
+  }
+}
+
+// Skills over MCP on loopback HTTP (--http)
+const httpPort = await freeLoopbackPort();
+const httpChild = spawn(process.execPath, ['instinct.mjs', 'mcp', '--http', '--port', String(httpPort)], {
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+await new Promise((resolve, reject) => {
+  let settled = false;
+  const timer = setTimeout(() => {
+    if (!settled) reject(new Error('instinct mcp --http failed to start'));
+  }, 10_000);
+  httpChild.stderr.on('data', (d) => {
+    if (!settled && String(d).includes('listening on')) {
+      settled = true;
+      clearTimeout(timer);
+      resolve();
+    }
+  });
+  httpChild.on('error', (e) => {
+    if (!settled) { settled = true; clearTimeout(timer); reject(e); }
+  });
+  httpChild.on('exit', (code) => {
+    if (!settled) {
+      settled = true;
+      clearTimeout(timer);
+      reject(new Error(`instinct mcp --http exited early: ${code}`));
+    }
+  });
+});
+{
+  const httpClient = await Client.connect(`http://127.0.0.1:${httpPort}/mcp`, SKILL_CLIENT_OPTS);
+  try {
+    assert.equal(httpClient.getProtocolEra(), 'modern');
+    const httpSkills = await httpClient.listSkills();
+    assert.equal(httpSkills[0].frontmatter?.name, 'instinct');
+    const httpSkill = await httpClient.getSkill(INSTINCT_SKILL_URI);
+    assert.equal(httpSkill.frontmatter?.name, 'instinct');
+  } finally {
+    await httpClient.close();
+  }
+}
+httpChild.kill();
 
 // DOM E2E test: readMsgs against headless Chrome with synthetic WhatsApp Web HTML fixture
 const chromeBin = process.env.INSTINCT_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';

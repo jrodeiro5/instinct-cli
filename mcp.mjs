@@ -1,8 +1,12 @@
 // @ts-check
+import fs from 'node:fs';
 import { FastMCP, Skill } from '@prefecthq/fastmcp-ts/server';
 import { z } from 'zod';
 
 const SKILL_DIR = new URL('./skills/instinct', import.meta.url);
+const VERSION = fs.readFileSync(new URL('./version.txt', import.meta.url), 'utf8').trim();
+const DEFAULT_HTTP_PORT = 3791;
+const LOOPBACK_HOST = '127.0.0.1';
 
 export async function createMcpServer(execCli) {
   async function runCli(argv) {
@@ -10,7 +14,7 @@ export async function createMcpServer(execCli) {
     if (r.code !== 0) throw new Error(r.err || r.out || `instinct exited with code ${r.code}`);
     return r.out || '';
   }
-  const server = new FastMCP({ name: 'instinct-cli', version: '0.2.0' });
+  const server = new FastMCP({ name: 'instinct-cli', version: VERSION });
   const skill = await Skill.fromDirectory(SKILL_DIR);
   server.skills([skill]);
 
@@ -91,7 +95,26 @@ export async function createMcpServer(execCli) {
   return server;
 }
 
-export async function startMcp(execCli) {
+/** @param {{ http?: boolean, port?: number }} [opts] */
+export async function startMcp(execCli, opts = {}) {
   const server = await createMcpServer(execCli);
+  if (opts.http) {
+    const port = opts.port ?? DEFAULT_HTTP_PORT;
+    process.env.MCP_TRANSPORT = 'http';
+    process.env.MCP_HOST = LOOPBACK_HOST;
+    process.env.MCP_PORT = String(port);
+    await server.run({ transport: 'http', host: LOOPBACK_HOST, port });
+    const addr = server.address;
+    const url = addr
+      ? `http://${addr.host}:${addr.port}${addr.path}`
+      : `http://${LOOPBACK_HOST}:${port}/mcp`;
+    console.error(`instinct mcp listening on ${url} (127.0.0.1 only; Ctrl+C to stop)`);
+    await new Promise(() => {});
+    return;
+  }
+  delete process.env.MCP_TRANSPORT;
+  delete process.env.MCP_HOST;
+  delete process.env.MCP_PORT;
   await server.run({ transport: 'stdio' });
+  await new Promise((r) => process.stdin.once('end', r));
 }
