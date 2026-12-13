@@ -54,6 +54,11 @@ export const isWhatsApp = (url) => URL.canParse(url) && new URL(url).origin === 
 
 export const tagOf = (text) => /^#([\w-]+)/.exec((text || '').trim())?.[1] ?? null;
 export const isAgentHeader = (text) => /^\[[^\]]+\]/.test((text || '').trim());
+// When a WhatsApp bubble quotes an earlier message, the quoted preview appears before the reply body.
+export const pickMessageText = (spans, fallback = '') => {
+  const own = spans.filter((s) => !s.quoted);
+  return (own.at(-1) ?? spans.at(-1))?.text ?? fallback;
+};
 export const isIncoming = (m) =>
   m?.dir !== 'out' && m?.author === CHAT && !isAgentHeader(m?.text);
 export const matchReply = (m, tag) => {
@@ -173,6 +178,7 @@ const chatOpen = (page) => page.evaluate(isOpenFn, CHAT, NUMBER, USERNAME);
 
 // Only reads the messages WhatsApp has loaded in the DOM (the last few dozen).
 async function readMsgs(page) {
+  await page.waitForSelector('#main [data-id]', { timeout: 5_000 }).catch(() => {});
   // Expand collapsed long replies ("Read more" / "Leer más") before extracting text (#3).
   const expanded = await page.evaluate(() => {
     const btns = [...document.querySelectorAll(
@@ -188,14 +194,21 @@ async function readMsgs(page) {
     if (!c) return null;
     const id = r.getAttribute('data-id') || '';
     const isOut = Boolean(r.querySelector('.message-out')) || id.startsWith('true_');
+    const spans = [...c.querySelectorAll('span.selectable-text')]
+      .filter((s) => !s.parentElement?.closest('span.selectable-text'))
+      .map((s) => ({
+        quoted: Boolean(s.closest('[role="button"], .quoted-mention, [data-testid*="quoted"]')),
+        text: s.innerText,
+      }));
     return {
       id,
       dir: isOut ? 'out' : 'in',
       pre: c.getAttribute('data-pre-plain-text'),
-      text: (c.querySelector('span.selectable-text') || c).innerText,
+      spans,
+      fallback: c.innerText,
     };
   }).filter(Boolean));
-  return raw.map(({ id, dir, pre, text }) => ({ id, dir, ...parsePre(pre), text }));
+  return raw.map(({ id, dir, pre, spans, fallback }) => ({ id, dir, ...parsePre(pre), text: pickMessageText(spans, fallback) }));
 }
 
 // --- commands ---
@@ -304,8 +317,19 @@ function deliver(m) {
   else execFile('/usr/bin/osascript', ['-e', 'on run argv', '-e', 'display notification (item 1 of argv) with title "Instinct"', '-e', 'end run', m.text.slice(0, 200)], done);
 }
 
+const SELF_PATH = fileURLToPath(import.meta.url);
+let serveStartMtime = 0;
+
 // Every 30 s, check the Instinct chat and forward new messages that no wait is expecting.
 async function watchTick() {
+  if (serveStartMtime && waiting.size === 0) {
+    try {
+      if (fs.statSync(SELF_PATH).mtimeMs !== serveStartMtime) {
+        console.error('instinct: source changed on disk, exiting so launchd restarts me');
+        process.exit(0);
+      }
+    } catch {}
+  }
   const browser = await getBrowser();
   const page = (await browser.pages()).find((p) => isWhatsApp(p.url()));
   if (!page) return;
@@ -322,6 +346,7 @@ async function watchTick() {
 
 async function cmdServe() {
   serving = true;
+  serveStartMtime = fs.statSync(SELF_PATH).mtimeMs;
   fs.mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
   fs.chmodSync(STATE_DIR, 0o700);
   fs.rmSync(SOCK, { force: true });

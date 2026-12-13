@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, header, parsePre, isPaused, rateError } from './instinct.mjs';
+import { findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, pickMessageText, header, parsePre, isPaused, rateError } from './instinct.mjs';
 
 assert.equal(header('claude', '1295'), '[claude #1295]');
 assert.equal(header('agy', '#x'), '[agy #x]');
@@ -41,4 +41,8 @@ const burst = collectBurst([
   { id: '4', dir: 'out', author: 'Instinct', text: '#676\nOutgoing' },
 ], new Set(), '#676');
 assert.deepEqual(burst.map((m) => m.id), ['1', '2']);
+// Quoted replies: ignore quoted preview span and return the reply body
+assert.equal(pickMessageText([{ quoted: true, text: '[agy #42]\nPrompt' }, { quoted: false, text: '#42\nAnswer' }]), '#42\nAnswer');
+assert.equal(pickMessageText([{ quoted: false, text: '[agy #42]\nPrompt' }, { quoted: false, text: '#42\nReply body' }]), '#42\nReply body');
+assert.equal(pickMessageText([], 'fallback text'), 'fallback text');
 console.log('ok');
