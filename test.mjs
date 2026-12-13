@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, pickMessageText, header, parsePre, isPaused, rateError } from './instinct.mjs';
+import { findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, header, parsePre, isPaused, rateError } from './instinct.mjs';
+import { createMcpServer } from './mcp.mjs';
 
 assert.equal(header('claude', '1295'), '[claude #1295]');
 assert.equal(header('agy', '#x'), '[agy #x]');
@@ -45,4 +46,22 @@ assert.deepEqual(burst.map((m) => m.id), ['1', '2']);
 assert.equal(pickMessageText([{ quoted: true, text: '[agy #42]\nPrompt' }, { quoted: false, text: '#42\nAnswer' }]), '#42\nAnswer');
 assert.equal(pickMessageText([{ quoted: false, text: '[agy #42]\nPrompt' }, { quoted: false, text: '#42\nReply body' }]), '#42\nReply body');
 assert.equal(pickMessageText([], 'fallback text'), 'fallback text');
+// Tag filtering for instinct read --tag
+assert.deepEqual(
+  filterByTag([
+    { id: '1', text: '[agy #42]\nQuestion' },
+    { id: '2', text: '#42\nAnswer' },
+    { id: '3', text: '#99\nUnrelated' },
+  ], '42').map((m) => m.id),
+  ['1', '2']
+);
+assert.equal(filterByTag([{ id: '1', text: 'hi' }], undefined).length, 1);
+// Media filename sanitization and MIME extension mapping
+assert.equal(sanitizeMediaId('../../etc/passwd'), '______etc_passwd');
+assert.equal(mediaExtFromMime('image/png'), 'png');
+assert.equal(mediaExtFromMime('image/webp'), 'webp');
+assert.equal(mediaExtFromMime('image/jpeg'), 'jpg');
+// FastMCP server + Skills over MCP catalog loads cleanly
+const mcpServer = await createMcpServer();
+assert.ok(mcpServer);
 console.log('ok');
