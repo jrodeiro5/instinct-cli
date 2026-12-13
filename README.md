@@ -62,18 +62,31 @@ If you close the WhatsApp window, `serve` exits and launchd restarts it.
 
 ```sh
 instinct send --as claude --tag 1295 "Status: tests pass, PR #42 ready"   # prints {"sent":true,"id":…}
-instinct wait --tag 1295 --timeout 300        # the next reply with #1295 (exit 3 on timeout)
-instinct read -n 10                           # last messages, JSON
-instinct inbox                                # what Instinct sent on its own
+instinct wait --tag 1295 --after <id> --timeout 300   # next reply burst with #1295 (exit 3 on timeout)
+instinct read -n 10 [--tag 1295]                      # last messages (JSON); saves inline images to media[]
+instinct inbox                                        # what Instinct sent on its own
+instinct status                                       # daemon, Chrome, WhatsApp, lock and quota health
+instinct mcp                                          # optional FastMCP stdio server (+ Skills over MCP)
 echo "long text" | instinct send --as codex -
 ```
 
 Exit codes: 1 error (including a leftover draft), 2 secret detected, 3 timeout, 4 rate limit, 5 paused, 6 sent but not seen in the chat (check by hand).
 
+## Plugin & MCP
+
+- **Multi-harness skill:** `skills/instinct/SKILL.md` with manifests for Claude Code (`.claude-plugin/`), Codex (`.codex-plugin/`), Cursor (`.cursor-plugin/`), Gemini (`gemini-extension.json`), and generic `plugin.json`.
+- **FastMCP server (`instinct mcp`):** lazy-loaded adapter over `@prefecthq/fastmcp-ts` that delegates every tool call to `serve` (preserving all guardrails) and publishes `skills/instinct/SKILL.md` via Skills over MCP (SEP-2640).
+
+## Documentation
+
+- [ARCHITECTURE.md](ARCHITECTURE.md) — system and message-flow diagrams, invariants, and file map
+- [CHANGELOG.md](CHANGELOG.md) — release history
+- [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+
 ## Prior art
 
-[Hexraei/instinct-mcp](https://github.com/Hexraei/instinct-mcp) does this as an MCP server, on top of an unofficial WhatsApp client. instinct-cli takes the browser route instead, and is a plain CLI that any agent with a shell can call.
+[Hexraei/instinct-mcp](https://github.com/Hexraei/instinct-mcp) does this as an MCP server, on top of an unofficial WhatsApp client. instinct-cli takes the browser route instead, works primarily as a plain CLI for any agent with a shell, and includes an optional FastMCP stdio server.
 
 ## License
 
-[GPL-3.0](LICENSE). You can use, modify and redistribute it, including commercially, as long as anything you distribute stays under GPL-3.0, with its source and this copyright notice.
+[MIT](LICENSE).
