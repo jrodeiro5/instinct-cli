@@ -10,6 +10,9 @@
   "files": [
     "instinct.mjs",
     "mcp.mjs",
+    "version.txt",
+    "CHANGELOG.md",
+    "ARCHITECTURE.md",
     "skills",
     "plugin.json",
     "gemini-extension.json",

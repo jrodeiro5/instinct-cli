@@ -146,4 +146,12 @@ if (fs.existsSync(chromeBin)) {
     for (const f of savedMedia) fs.rmSync(f, { force: true });
   }
 }
+
+// Keep version.txt, package.json, plugin manifests, and MCP server version in sync
+const version = fs.readFileSync('version.txt', 'utf8').trim();
+assert.match(version, /^\d+\.\d+\.\d+$/);
+for (const f of ['package.json', 'plugin.json', 'gemini-extension.json', '.claude-plugin/plugin.json', '.codex-plugin/plugin.json', '.cursor-plugin/plugin.json']) {
+  assert.equal(JSON.parse(fs.readFileSync(f, 'utf8')).version, version, `${f} version mismatch`);
+}
+assert.match(mcpOut, new RegExp(`"version":"${version.replace(/\./g, '\\.')}"`));
 console.log('ok');
