@@ -203,25 +203,28 @@ export async function readMsgs(page) {
 
   const raw = await page.evaluate(() => [...document.querySelectorAll('#main [data-id]')].map((r) => {
     const c = /** @type {HTMLElement | null} */ (r.querySelector('[data-pre-plain-text]'));
-    if (!c) return null;
+    const allImgs = [...r.querySelectorAll('img[src^="blob:"], img[src^="data:image/"]')]
+      .map((el) => /** @type {HTMLImageElement} */ (el))
+      .filter((img) => Math.max(img.naturalWidth || 0, img.width || 0) >= 40)
+      .map((img) => img.src);
+    // WhatsApp renders a tiny blurred data:image/ placeholder alongside the full blob: image; prefer blob: when present.
+    const blobs = allImgs.filter((src) => src.startsWith('blob:'));
+    const imgSrcs = blobs.length ? blobs : allImgs;
+    if (!c && !imgSrcs.length) return null;
     const id = r.getAttribute('data-id') || '';
-    const isOut = Boolean(r.querySelector('.message-out')) || id.startsWith('true_');
-    const spans = [...c.querySelectorAll('span.selectable-text')]
+    const isOut = Boolean(r.matches('.message-out') || r.closest('.message-out') || r.querySelector('.message-out')) || id.startsWith('true_');
+    const spans = c ? [...c.querySelectorAll('span.selectable-text')]
       .filter((s) => !s.parentElement?.closest('span.selectable-text'))
       .map((s) => ({
         quoted: Boolean(s.closest('[role="button"], .quoted-mention, [data-testid*="quoted"]')),
         text: /** @type {HTMLElement} */ (s).innerText,
-      }));
-    const imgSrcs = [...r.querySelectorAll('img[src^="blob:"], img[src^="data:image/"]')]
-      .map((el) => /** @type {HTMLImageElement} */ (el))
-      .filter((img) => Math.max(img.naturalWidth || 0, img.width || 0) >= 40)
-      .map((img) => img.src);
+      })) : [];
     return {
       id,
       dir: isOut ? 'out' : 'in',
-      pre: c.getAttribute('data-pre-plain-text'),
+      pre: c ? c.getAttribute('data-pre-plain-text') : null,
       spans,
-      fallback: c.innerText,
+      fallback: c ? c.innerText : '',
       imgSrcs,
     };
   }).filter(Boolean));
@@ -229,8 +232,9 @@ export async function readMsgs(page) {
   for (const item of raw) {
     if (!item) continue;
     const { id, dir, pre, spans, fallback, imgSrcs } = item;
+    const parsed = parsePre(pre);
     /** @type {{ id: string, dir: string, time: string | null, date: string | null, author: string | null, text: string, media?: string[] }} */
-    const msg = { id, dir, ...parsePre(pre), text: pickMessageText(spans, fallback) };
+    const msg = { id, dir, ...parsed, author: parsed.author ?? (dir === 'in' ? CHAT : null), text: pickMessageText(spans, fallback) };
     if (imgSrcs.length) {
       const media = await saveMessageMedia(page, id, imgSrcs);
       if (media.length) msg.media = media;

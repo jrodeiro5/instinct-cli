@@ -118,16 +118,29 @@ if (fs.existsSync(chromeBin)) {
             <span class="selectable-text">#42\nScreenshot attached</span>
           </div>
         </div>
+        <div data-id="false_test_image_only_4">
+          <img src="${png}" width="64" height="64" />
+        </div>
+        <div class="message-out" data-id="3EB0_out_5">
+          <div data-pre-plain-text="[12:03, 1/1/2026] Ana: ">
+            <span class="selectable-text">[agy #42]\nOutgoing</span>
+          </div>
+        </div>
       </div>
     `);
     const msgs = await readMsgs(page);
-    assert.equal(msgs.length, 3);
+    assert.equal(msgs.length, 5);
     assert.equal(msgs[0].text, '#42\nActual reply body');
     assert.equal(msgs[1].text, 'Full expanded text');
     assert.equal(msgs[2].text, '#42\nScreenshot attached');
     assert.equal(msgs[2].media?.length, 1);
     assert.ok(fs.existsSync(msgs[2].media[0]));
-    savedMedia.push(...msgs[2].media);
+    assert.equal(msgs[3].text, '');
+    assert.equal(msgs[3].dir, 'in');
+    assert.equal(msgs[3].media?.length, 1);
+    assert.ok(fs.existsSync(msgs[3].media[0]));
+    assert.equal(msgs[4].dir, 'out');
+    savedMedia.push(...msgs[2].media, ...msgs[3].media);
   } finally {
     await browser.close();
     for (const f of savedMedia) fs.rmSync(f, { force: true });
