@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 // instinct: talk to Instinct through WhatsApp Web in your own Chrome (CDP), with no unofficial client.
 import fs from 'node:fs';
 import { execFile } from 'node:child_process';
@@ -135,18 +136,20 @@ function die(msg, code = 1) { throw new CliError(msg, code); }
 // A pipe instead of a port: only serve, which launched it, can control it, and nothing listens on localhost.
 const PROFILE_DIR = path.join(os.homedir(), '.local/share/instinct-cli/chrome');
 const CHROME = process.env.INSTINCT_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+/** @type {import('puppeteer-core').Browser | null} */
 let shared = null;
 async function getBrowser() {
   if (shared?.connected) return shared;
   if (!serving) die('serve is not running: start it with "instinct serve" (or its launchd agent)');
   fs.mkdirSync(PROFILE_DIR, { recursive: true, mode: 0o700 });
-  shared = await puppeteer.launch({
+  const browser = await puppeteer.launch({
     executablePath: CHROME, userDataDir: PROFILE_DIR, headless: false, pipe: true, defaultViewport: null,
     ignoreDefaultArgs: ['--enable-automation'], // hides the "controlled by automated test software" bar
     args: ['--no-first-run', '--no-default-browser-check', '--app=https://web.whatsapp.com/'],
   });
-  shared.on('disconnected', () => { console.error('instinct: Chrome closed, exiting so launchd restarts me'); process.exit(1); });
-  return shared;
+  browser.on('disconnected', () => { console.error('instinct: Chrome closed, exiting so launchd restarts me'); process.exit(1); });
+  shared = browser;
+  return browser;
 }
 let serving = false;
 
@@ -167,7 +170,7 @@ async function withChat(fn, browser) {
       await page.waitForFunction(isOpenFn, { timeout: 30_000 }, CHAT, NUMBER, USERNAME).catch(() => {});
     }
     if (!(await chatOpen(page))) {
-      const seen = await page.evaluate(() => [document.querySelector('#main header span[dir="auto"]')?.innerText,
+      const seen = await page.evaluate(() => [/** @type {HTMLElement | null} */ (document.querySelector('#main header span[dir="auto"]'))?.innerText,
         document.querySelector('#main footer [contenteditable="true"]')?.getAttribute('aria-label')]);
       die(`the open chat is not "${CHAT}" (${NUMBER}), found ${JSON.stringify(seen)}: aborting`);
     }
@@ -178,7 +181,7 @@ async function withChat(fn, browser) {
 }
 
 const isOpenFn = (chat, number, username) => {
-  const title = document.querySelector('#main header span[dir="auto"]')?.innerText;
+  const title = /** @type {HTMLElement | null} */ (document.querySelector('#main header span[dir="auto"]'))?.innerText;
   const label = document.querySelector('#main footer [contenteditable="true"]')?.getAttribute('aria-label') || '';
   // WhatsApp shows the number or, for business accounts with a username, the @username
   return title === chat && !!number && (label.includes(number) || label.includes(username));
@@ -186,20 +189,20 @@ const isOpenFn = (chat, number, username) => {
 const chatOpen = (page) => page.evaluate(isOpenFn, CHAT, NUMBER, USERNAME);
 
 // Only reads the messages WhatsApp has loaded in the DOM (the last few dozen).
-async function readMsgs(page) {
+export async function readMsgs(page) {
   await page.waitForSelector('#main [data-id]', { timeout: 5_000 }).catch(() => {});
   // Expand collapsed long replies ("Read more" / "Leer más") before extracting text (#3).
   const expanded = await page.evaluate(() => {
     const btns = [...document.querySelectorAll(
       '#main [data-id] .read-more-button, #main [data-id] [data-testid="read-more-button"]'
     )];
-    for (const b of btns) b.click();
+    for (const b of btns) /** @type {HTMLElement} */ (b).click();
     return btns.length;
   });
   if (expanded) await new Promise((r) => setTimeout(r, 250));
 
   const raw = await page.evaluate(() => [...document.querySelectorAll('#main [data-id]')].map((r) => {
-    const c = r.querySelector('[data-pre-plain-text]');
+    const c = /** @type {HTMLElement | null} */ (r.querySelector('[data-pre-plain-text]'));
     if (!c) return null;
     const id = r.getAttribute('data-id') || '';
     const isOut = Boolean(r.querySelector('.message-out')) || id.startsWith('true_');
@@ -207,9 +210,10 @@ async function readMsgs(page) {
       .filter((s) => !s.parentElement?.closest('span.selectable-text'))
       .map((s) => ({
         quoted: Boolean(s.closest('[role="button"], .quoted-mention, [data-testid*="quoted"]')),
-        text: s.innerText,
+        text: /** @type {HTMLElement} */ (s).innerText,
       }));
     const imgSrcs = [...r.querySelectorAll('img[src^="blob:"], img[src^="data:image/"]')]
+      .map((el) => /** @type {HTMLImageElement} */ (el))
       .filter((img) => Math.max(img.naturalWidth || 0, img.width || 0) >= 40)
       .map((img) => img.src);
     return {
@@ -222,7 +226,10 @@ async function readMsgs(page) {
     };
   }).filter(Boolean));
   const out = [];
-  for (const { id, dir, pre, spans, fallback, imgSrcs } of raw) {
+  for (const item of raw) {
+    if (!item) continue;
+    const { id, dir, pre, spans, fallback, imgSrcs } = item;
+    /** @type {{ id: string, dir: string, time: string | null, date: string | null, author: string | null, text: string, media?: string[] }} */
     const msg = { id, dir, ...parsePre(pre), text: pickMessageText(spans, fallback) };
     if (imgSrcs.length) {
       const media = await saveMessageMedia(page, id, imgSrcs);
@@ -263,6 +270,7 @@ async function saveMessageMedia(page, id, srcs) {
 // --- commands ---
 
 function parseArgs(argv) {
+  /** @type {Record<string, any>} */
   const o = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -307,7 +315,7 @@ async function cmdSend(o) {
     const seen = new Set(before.map((m) => m.id));
     const first = lines[0];
     await page.waitForFunction((ids, first) => [...document.querySelectorAll('#main [data-id]')]
-      .some((r) => !ids.includes(r.getAttribute('data-id')) && r.innerText.includes(first)), { timeout: 15_000 }, [...seen], first)
+      .some((r) => !ids.includes(r.getAttribute('data-id')) && /** @type {HTMLElement} */ (r).innerText.includes(first)), { timeout: 15_000 }, [...seen], first)
       .catch(() => die('Enter pressed but the message does not show in the chat: check it by hand', 6));
     const sent = (await readMsgs(page)).filter((m) => !seen.has(m.id)).at(-1);
     return JSON.stringify({ sent: true, id: sent?.id, time: sent?.time });
@@ -328,7 +336,7 @@ async function cmdStatus() {
   let whatsappReady = false;
   let open = false;
   const chromeConnected = Boolean(shared?.connected);
-  if (chromeConnected) {
+  if (shared?.connected) {
     try {
       const page = (await shared.pages()).find((p) => isWhatsApp(p.url()));
       if (page) {
@@ -390,7 +398,8 @@ async function cmdInbox(o) {
 
 function deliver(m) {
   fs.appendFileSync(inboxFile, JSON.stringify(m) + '\n', { mode: 0o600 });
-  const to = routes.load()[tagOf(m.text)];
+  const tag = tagOf(m.text);
+  const to = tag ? routes.load()[tag] : undefined;
   const done = (e) => e && console.error(`instinct: could not deliver ${m.id}: ${e.message}`);
   if (to) execFile('/usr/local/bin/orca', ['orchestration', 'send', '--to', to, '--from', to, '--type', 'status',
     '--subject', `Instinct: ${m.text.slice(0, 60)}`,
@@ -443,13 +452,15 @@ async function cmdServe() {
   server.requestTimeout = 0; server.timeout = 0;
   await getBrowser(); // opens the WhatsApp window; the first time, link it by scanning the QR code
   setInterval(() => watchTick().catch((e) => console.error(`instinct: watch: ${e.message}`)), 30_000);
-  server.listen(SOCK, () => fs.chmodSync(SOCK, 0o600) || console.error(`instinct: serving on ${SOCK} (Ctrl-C to stop)`));
+  server.listen(SOCK, () => { fs.chmodSync(SOCK, 0o600); console.error(`instinct: serving on ${SOCK} (Ctrl-C to stop)`); });
   await new Promise(() => {});
 }
 
 async function run(argv) {
   const o = parseArgs(argv);
-  const cmd = { send: cmdSend, read: cmdRead, wait: cmdWait, inbox: cmdInbox, status: cmdStatus }[o._[0]];
+  /** @type {Record<string, (o: any) => Promise<string | undefined>>} */
+  const cmds = { send: cmdSend, read: cmdRead, wait: cmdWait, inbox: cmdInbox, status: cmdStatus };
+  const cmd = cmds[o._[0]];
   if (!cmd) return { code: o._[0] ? 1 : 0, out: HELP };
   return { code: 0, out: await cmd(o) };
 }

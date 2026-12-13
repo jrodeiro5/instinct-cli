@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { spawn } from 'node:child_process';
-import { findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, header, parsePre, isPaused, rateError, execCli } from './instinct.mjs';
+import puppeteer from 'puppeteer-core';
+import { findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, readMsgs, header, parsePre, isPaused, rateError, execCli } from './instinct.mjs';
 import { createMcpServer } from './mcp.mjs';
 
 assert.equal(header('claude', '1295'), '[claude #1295]');
@@ -86,4 +88,49 @@ assert.match(mcpOut, /io\.modelcontextprotocol\/skills/);
 assert.match(mcpOut, /instinct_status/);
 assert.match(mcpOut, /instinct_read/);
 assert.match(mcpOut, /instinct_send/);
+
+// DOM E2E test: readMsgs against headless Chrome with synthetic WhatsApp Web HTML fixture
+const chromeBin = process.env.INSTINCT_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+if (fs.existsSync(chromeBin)) {
+  const browser = await puppeteer.launch({ executablePath: chromeBin, headless: true, args: ['--no-sandbox'] });
+  const savedMedia = [];
+  try {
+    const page = await browser.newPage();
+    // 1x1 PNG data URL rendered at 64x64 to exercise media extraction
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
+    await page.setContent(`
+      <div id="main" style="white-space:pre-wrap">
+        <div data-id="false_test_quoted_1">
+          <div data-pre-plain-text="[12:00, 1/1/2026] Instinct: ">
+            <div role="button"><span class="selectable-text">[agy #42]\nOriginal prompt</span></div>
+            <span class="selectable-text">#42\nActual reply body</span>
+          </div>
+        </div>
+        <div data-id="false_test_readmore_2">
+          <div data-pre-plain-text="[12:01, 1/1/2026] Instinct: ">
+            <span class="selectable-text" id="rm-text">Truncated</span>
+            <button class="read-more-button" onclick="document.getElementById('rm-text').innerText='Full expanded text'">Read more</button>
+          </div>
+        </div>
+        <div data-id="false_test_media_3">
+          <div data-pre-plain-text="[12:02, 1/1/2026] Instinct: ">
+            <img src="${png}" width="64" height="64" />
+            <span class="selectable-text">#42\nScreenshot attached</span>
+          </div>
+        </div>
+      </div>
+    `);
+    const msgs = await readMsgs(page);
+    assert.equal(msgs.length, 3);
+    assert.equal(msgs[0].text, '#42\nActual reply body');
+    assert.equal(msgs[1].text, 'Full expanded text');
+    assert.equal(msgs[2].text, '#42\nScreenshot attached');
+    assert.equal(msgs[2].media?.length, 1);
+    assert.ok(fs.existsSync(msgs[2].media[0]));
+    savedMedia.push(...msgs[2].media);
+  } finally {
+    await browser.close();
+    for (const f of savedMedia) fs.rmSync(f, { force: true });
+  }
+}
 console.log('ok');

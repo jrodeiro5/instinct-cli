@@ -1,3 +1,4 @@
+// @ts-check
 import { FastMCP, Skill } from '@prefecthq/fastmcp-ts/server';
 import { z } from 'zod';
 

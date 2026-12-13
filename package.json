@@ -26,11 +26,15 @@
   "repository": "github:jrodeiro5/instinct-cli",
   "private": true,
   "scripts": {
-    "test": "node test.mjs"
+    "test": "node test.mjs",
+    "typecheck": "tsc --noEmit --allowJs --checkJs --noImplicitAny false --module nodenext --moduleResolution nodenext --target es2022 --skipLibCheck instinct.mjs mcp.mjs"
   },
   "dependencies": {
     "@prefecthq/fastmcp-ts": "^1.18.2",
     "puppeteer-core": "^26.0.0",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
   }
 }
