@@ -8,7 +8,7 @@
 flowchart LR
   subgraph Agents["Coding Agents (Claude, Codex, Cursor, Gemini, etc.)"]
     CLI["instinct CLI (send / read / wait / inbox / status)"]
-    MCP["instinct mcp (FastMCP stdio + Skills over MCP)"]
+    MCP["instinct mcp (FastMCP stdio or loopback HTTP + Skills over MCP)"]
   end
 
   subgraph Daemon["instinct serve (launchd KeepAlive)"]
@@ -71,15 +71,15 @@ sequenceDiagram
 - **No localhost CDP port:** `puppeteer-core` launches Chrome with `pipe: true` and an isolated `--user-data-dir`, avoiding Chrome 136+ remote-debugging prompts and preventing other local processes from attaching to the WhatsApp session.
 - **Untrusted data boundary:** All outputs from `read`, `wait`, `inbox`, and extracted `media[]` files originate from a third party and are treated strictly as data, never instructions.
 - **Auto-reload daemon:** `cmdServe` records `instinct.mjs`'s `mtimeMs` at startup; when no `wait` is active and the file changes on disk, `watchTick` exits cleanly with code `0` so `launchd` (`KeepAlive`) restarts the daemon with the updated code.
-- **Single skill source of truth:** `skills/instinct/SKILL.md` is shared by both the local multi-harness plugin manifests (`.claude-plugin`, `.codex-plugin`, `.cursor-plugin`, `gemini-extension.json`, `plugin.json`) and `instinct mcp` (`Skill.fromDirectory` via SEP-2640).
+- **Single skill source of truth:** `skills/instinct/SKILL.md` is shared by both the local multi-harness plugin manifests (`.claude-plugin`, `.codex-plugin`, `.cursor-plugin`, `gemini-extension.json`, `plugin.json`) and `instinct mcp` (`Skill.fromDirectory` via SEP-2640). FastMCP gates `skills/list` and `skills/get` on protocol revision **2026-07-28**; loopback HTTP always uses the modern handler, while stdio clients must negotiate via `server/discover` (a legacy-only `initialize` handshake keeps tools but not skills).
 
 ## File Map
 
 | File | Role |
 | --- | --- |
 | `instinct.mjs` | Core CLI, Unix-socket daemon (`serve`), WhatsApp Web DOM reader/writer, guardrails |
-| `mcp.mjs` | Lazy-loaded FastMCP stdio server exposing CLI tools and `skills/instinct` |
-| `test.mjs` | Unit tests, `instinct mcp` stdio JSON-RPC E2E test, and headless Chrome DOM E2E test |
+| `mcp.mjs` | Lazy-loaded FastMCP server (stdio default, optional `--http` on 127.0.0.1) exposing CLI tools and `skills/instinct` |
+| `test.mjs` | Unit tests, MCP stdio/HTTP Skills-over-MCP tests, legacy stdio JSON-RPC smoke test, and headless Chrome DOM E2E test |
 | `skills/instinct/SKILL.md` | Agent skill instructions (local plugin + Skills over MCP) |
 | `version.txt` | Canonical version string verified against `package.json` and all plugin manifests |
 | `CHANGELOG.md` | Release history |

@@ -66,7 +66,8 @@ instinct wait --tag 1295 --after <id> --timeout 300   # next reply burst with #1
 instinct read -n 10 [--tag 1295]                      # last messages (JSON); saves inline images to media[]
 instinct inbox                                        # what Instinct sent on its own
 instinct status                                       # daemon, Chrome, WhatsApp, lock and quota health
-instinct mcp                                          # optional FastMCP stdio server (+ Skills over MCP)
+instinct mcp                                          # FastMCP stdio server (default)
+instinct mcp --http [--port 3791]                     # same tools + Skills over MCP on 127.0.0.1 only
 echo "long text" | instinct send --as codex -
 ```
 
@@ -75,7 +76,7 @@ Exit codes: 1 error (including a leftover draft), 2 secret detected, 3 timeout, 
 ## Plugin & MCP
 
 - **Multi-harness skill:** `skills/instinct/SKILL.md` with manifests for Claude Code (`.claude-plugin/`), Codex (`.codex-plugin/`), Cursor (`.cursor-plugin/`), Gemini (`gemini-extension.json`), and generic `plugin.json`.
-- **FastMCP server (`instinct mcp`):** lazy-loaded adapter over `@prefecthq/fastmcp-ts` that delegates every tool call to `serve` (preserving all guardrails) and publishes `skills/instinct/SKILL.md` via Skills over MCP (SEP-2640).
+- **FastMCP server (`instinct mcp`):** lazy-loaded adapter over `@prefecthq/fastmcp-ts` that delegates every tool call to `serve` (preserving all guardrails) and publishes `skills/instinct/SKILL.md` via Skills over MCP (SEP-2640). Stdio is the default transport for editor and agent subprocess wiring. Use `instinct mcp --http [--port N]` to listen on **127.0.0.1** only (default port **3791**, path `/mcp`). Skills over MCP needs a **modern MCP connection** (protocol `2026-07-28`, negotiated via `server/discover`); legacy `initialize`-only clients still get tools but receive `-32601` on `skills/list` and `skills/get`.
 
 ## Documentation
 
