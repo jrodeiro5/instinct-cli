@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, header, parsePre, isPaused, rateError } from './instinct.mjs';
+import { spawn } from 'node:child_process';
+import { findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, header, parsePre, isPaused, rateError, execCli } from './instinct.mjs';
 import { createMcpServer } from './mcp.mjs';
 
 assert.equal(header('claude', '1295'), '[claude #1295]');
@@ -61,7 +62,28 @@ assert.equal(sanitizeMediaId('../../etc/passwd'), '______etc_passwd');
 assert.equal(mediaExtFromMime('image/png'), 'png');
 assert.equal(mediaExtFromMime('image/webp'), 'webp');
 assert.equal(mediaExtFromMime('image/jpeg'), 'jpg');
-// FastMCP server + Skills over MCP catalog loads cleanly
-const mcpServer = await createMcpServer();
+// FastMCP server + Skills over MCP catalog loads cleanly and answers stdio JSON-RPC
+const mcpServer = await createMcpServer(execCli);
 assert.ok(mcpServer);
+const mcpOut = await new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, ['instinct.mjs', 'mcp'], { stdio: ['pipe', 'pipe', 'pipe'] });
+  let out = '';
+  let sentTools = false;
+  const timer = setTimeout(() => { child.kill(); reject(new Error(`instinct mcp timed out; stdout=${out.slice(0, 300)}`)); }, 10_000);
+  child.stdout.on('data', (d) => {
+    out += d;
+    if (!sentTools && out.includes('"id":1')) {
+      sentTools = true;
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }) + '\n');
+    }
+    if (out.includes('"id":2')) { clearTimeout(timer); child.stdin.end(); resolve(out); }
+  });
+  child.on('error', (e) => { clearTimeout(timer); reject(e); });
+  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '1.0' } } }) + '\n');
+});
+assert.match(mcpOut, /io\.modelcontextprotocol\/skills/);
+assert.match(mcpOut, /instinct_status/);
+assert.match(mcpOut, /instinct_read/);
+assert.match(mcpOut, /instinct_send/);
 console.log('ok');

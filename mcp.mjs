@@ -1,16 +1,14 @@
 import { FastMCP, Skill } from '@prefecthq/fastmcp-ts/server';
 import { z } from 'zod';
-import { execCli } from './instinct.mjs';
 
 const SKILL_DIR = new URL('./skills/instinct', import.meta.url);
 
-async function runCli(argv) {
-  const r = await execCli(argv);
-  if (r.code !== 0) throw new Error(r.err || r.out || `instinct exited with code ${r.code}`);
-  return r.out || '';
-}
-
-export async function createMcpServer() {
+export async function createMcpServer(execCli) {
+  async function runCli(argv) {
+    const r = await execCli(argv);
+    if (r.code !== 0) throw new Error(r.err || r.out || `instinct exited with code ${r.code}`);
+    return r.out || '';
+  }
   const server = new FastMCP({ name: 'instinct-cli', version: '0.2.0' });
   const skill = await Skill.fromDirectory(SKILL_DIR);
   server.skills([skill]);
@@ -92,7 +90,7 @@ export async function createMcpServer() {
   return server;
 }
 
-export async function startMcp() {
-  const server = await createMcpServer();
-  await server.run();
+export async function startMcp(execCli) {
+  const server = await createMcpServer(execCli);
+  await server.run({ transport: 'stdio' });
 }

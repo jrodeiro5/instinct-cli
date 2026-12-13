@@ -482,7 +482,7 @@ const isMain = process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLTo
 if (isMain) {
   const argv = process.argv.slice(2);
   if (argv[0] === 'serve') await cmdServe();
-  if (argv[0] === 'mcp') { const { startMcp } = await import('./mcp.mjs'); await startMcp(); process.exit(0); }
+  if (argv[0] === 'mcp') { const { startMcp } = await import('./mcp.mjs'); await startMcp(execCli); await new Promise((r) => process.stdin.once('end', r)); process.exit(0); }
   if (argv[0] === 'send' && !argv.includes('--reply-to') && process.env.ORCA_TERMINAL_HANDLE) argv.push('--reply-to', process.env.ORCA_TERMINAL_HANDLE);
   // send reads stdin and --file here, before handing off to serve
   const fi = argv[0] === 'send' ? argv.indexOf('--file') : -1;
