@@ -12,6 +12,7 @@ All notable changes to `instinct-cli` are documented in this file.
 - **Multi-harness plugin manifests:** `skills/instinct/SKILL.md`, `plugin.json`, `gemini-extension.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and `.cursor-plugin/plugin.json`.
 - **Type checking & E2E tests:** `// @ts-check` + `pnpm typecheck` in CI, stdio JSON-RPC E2E test for `instinct mcp`, and headless Chrome DOM E2E test for `readMsgs`.
 - **Architecture documentation:** `ARCHITECTURE.md` with component and message-flow diagrams, plus `version.txt` synced across all manifests.
+- **Open-source community profile:** `CODE_OF_CONDUCT.md`, GitHub issue/PR templates, updated `README.md`, and relicensed from GPL-3.0-only to **MIT**.
 
 ### Fixed
 - **Quoted replies:** `pickMessageText` excludes quoted preview spans (`[role="button"]`, `.quoted-mention`, `[data-testid*="quoted"]`) so replies quoting an earlier prompt return the actual reply body.

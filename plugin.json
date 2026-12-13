@@ -9,7 +9,7 @@
   },
   "homepage": "https://github.com/jrodeiro5/instinct-cli",
   "repository": "https://github.com/jrodeiro5/instinct-cli",
-  "license": "GPL-3.0-only",
+  "license": "MIT",
   "keywords": [
     "instinct",
     "whatsapp",
