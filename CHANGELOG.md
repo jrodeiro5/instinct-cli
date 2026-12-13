@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to `instinct-cli` are documented in this file.
+
+## [0.2.0] - 2026-12-13
+
+### Added
+- **Inline media & screenshot extraction (`media[]`):** `readMsgs` extracts standalone and captioned WhatsApp Web images (`>= 40px`, preferring full `blob:` images over blurred `data:image/` placeholders, 10 MB cap, sanitized IDs, mode `0600`) into `~/.local/state/instinct-cli/media/`.
+- **`instinct status`:** non-blocking daemon, Chrome, WhatsApp Web, chat, lock, and 24-hour rate-limit diagnostics.
+- **`instinct read --tag <id>`:** filter returned messages to a single thread tag.
+- **Optional FastMCP server (`instinct mcp`):** lazy-loaded `mcp.mjs` built on `@prefecthq/fastmcp-ts` and `zod`, delegating to `execCli()` and serving `skills/instinct/SKILL.md` via Skills over MCP (SEP-2640).
+- **Multi-harness plugin manifests:** `skills/instinct/SKILL.md`, `plugin.json`, `gemini-extension.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and `.cursor-plugin/plugin.json`.
+- **Type checking & E2E tests:** `// @ts-check` + `pnpm typecheck` in CI, stdio JSON-RPC E2E test for `instinct mcp`, and headless Chrome DOM E2E test for `readMsgs`.
+- **Architecture documentation:** `ARCHITECTURE.md` with component and message-flow diagrams, plus `version.txt` synced across all manifests.
+
+### Fixed
+- **Quoted replies:** `pickMessageText` excludes quoted preview spans (`[role="button"]`, `.quoted-mention`, `[data-testid*="quoted"]`) so replies quoting an earlier prompt return the actual reply body.
+- **Cold chat read race:** wait up to 5 s for `#main [data-id]` after opening the chat so freshly booted sessions do not return `[]`.
+- **Stale daemon after updates:** `serve` tracks `instinct.mjs` mtime and exits cleanly in `watchTick` (when idle) so `launchd` (`KeepAlive`) reloads updated code automatically.
+- **Outgoing direction detection:** check `.message-out` on the row itself, ancestors, and descendants.
+- **Circular top-level await in `instinct mcp`:** inject `execCli` into `createMcpServer`/`startMcp` and wait for `stdin` EOF.
+
+## [0.1.0] - 2026-12-12
+
+### Added
+- Initial `instinct-cli` release: `serve`, `send`, `read`, `wait`, `inbox` over a dedicated Chrome profile (`--remote-debugging-pipe`) and Unix socket (`serve.sock`).
+- Guardrails: hardcoded target chat, secret pattern scanner (exit code 2), 20 s cooldown, 30 messages / 24 h cap, `#pause` / `#unpause` kill switch, and Orca/macOS notification routing.
+- Expanded collapsed "Read more" replies and isolated incoming tagged reply bursts (#3, #4).
+- Exact origin check for `https://web.whatsapp.com` tabs (#2).

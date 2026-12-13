@@ -1,0 +1,31 @@
+{
+  "name": "instinct-cli",
+  "version": "0.2.0",
+  "description": "Talk to Instinct (WhatsApp assistant) from coding agents via CLI or FastMCP, through WhatsApp Web in a dedicated Chrome profile",
+  "author": {
+    "name": "jrodeiro5",
+    "url": "https://github.com/jrodeiro5"
+  },
+  "homepage": "https://github.com/jrodeiro5/instinct-cli",
+  "repository": "https://github.com/jrodeiro5/instinct-cli",
+  "license": "GPL-3.0-only",
+  "keywords": [
+    "instinct",
+    "whatsapp",
+    "cdp",
+    "mcp",
+    "agent-skill"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Instinct CLI",
+    "shortDescription": "WhatsApp assistant bridge for coding agents",
+    "longDescription": "Talk to Instinct through WhatsApp Web in a dedicated Chrome profile with secret scanning, cooldowns, daily caps, screenshot extraction, and an optional FastMCP server with Skills over MCP.",
+    "developerName": "jrodeiro5",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Read",
+      "Write"
+    ]
+  }
+}
