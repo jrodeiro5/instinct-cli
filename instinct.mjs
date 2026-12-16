@@ -388,7 +388,9 @@ async function cmdWait(o) {
       return (markSeen(got), JSON.stringify(got, null, 1));
     }
   }
-  die('no reply from Instinct before the timeout', 3);
+  // Instinct sometimes answers without the #tag: show what arrived untagged instead of losing it
+  const untagged = tag ? collectBurst(await read(), seen, tag) : [];
+  die(untagged.length ? `no reply tagged ${tag} before the timeout; untagged messages since (may be the reply, judge by content):\n${JSON.stringify(untagged, null, 1)}` : 'no reply from Instinct before the timeout', 3);
   } finally { if (tag) waiting.delete(tag.slice(1)); if (!serving) await browser.disconnect(); }
 }
 
@@ -415,7 +417,14 @@ const SELF_PATH = fileURLToPath(import.meta.url);
 let serveStartMtime = 0;
 
 // Every 30 s, check the Instinct chat and forward new messages that no wait is expecting.
+let ticking = false; // a slow tick must not queue the next one on the lock
 async function watchTick() {
+  if (ticking) return;
+  ticking = true;
+  try { await watchOnce(); } finally { ticking = false; }
+}
+
+async function watchOnce() {
   if (serveStartMtime && waiting.size === 0) {
     try {
       if (fs.statSync(SELF_PATH).mtimeMs !== serveStartMtime) {
@@ -427,6 +436,8 @@ async function watchTick() {
   const browser = await getBrowser();
   const page = (await browser.pages()).find((p) => isWhatsApp(p.url()));
   if (!page) return;
+  // WhatsApp not loaded (QR, reload): skip instead of holding the lock up to 180 s in withChat, which starved send/read
+  if (!(await page.$('#pane-side'))) return;
   const msgs = await withLock(() => withChat(readMsgs, browser));
   const prev = seenIds.load();
   const seen = new Set(prev ?? msgs.map((m) => m.id)); // first pass: messages already there are not forwarded
