@@ -233,8 +233,10 @@ export async function readMsgs(page) {
     if (!item) continue;
     const { id, dir, pre, spans, fallback, imgSrcs } = item;
     const parsed = parsePre(pre);
+    // WhatsApp Web no longer marks own rows with .message-out or a true_ id: in this 1:1 chat, an author other than CHAT is us
+    const d = dir === 'in' && parsed.author && parsed.author !== CHAT ? 'out' : dir;
     /** @type {{ id: string, dir: string, time: string | null, date: string | null, author: string | null, text: string, media?: string[] }} */
-    const msg = { id, dir, ...parsed, author: parsed.author ?? (dir === 'in' ? CHAT : null), text: pickMessageText(spans, fallback) };
+    const msg = { id, dir: d, ...parsed, author: parsed.author ?? (d === 'in' ? CHAT : null), text: pickMessageText(spans, fallback) };
     if (imgSrcs.length) {
       const media = await saveMessageMedia(page, id, imgSrcs);
       if (media.length) msg.media = media;
@@ -379,9 +381,15 @@ async function cmdWait(o) {
   const fresh = (msgs) => msgs.filter((m) => !seen.has(m.id) && matchReply(m, tag));
   const now = fresh(start);
   if (now.length) return (markSeen(now), JSON.stringify(now, null, 1));
+  let untaggedAt = 0; // Instinct sometimes answers without the #tag: give it 2 min to send a tagged one, then stop waiting
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 5000));
-    let got = fresh(await read());
+    const msgs = await read();
+    let got = fresh(msgs);
+    if (!got.length && tag && collectBurst(msgs, seen, tag).length) {
+      untaggedAt ||= Date.now();
+      if (Date.now() - untaggedAt > 120_000) break;
+    }
     if (got.length) {
       await new Promise((r) => setTimeout(r, 10_000)); // Instinct often splits a reply into several messages
       got = collectBurst(await read(), seen, tag);
@@ -451,6 +459,8 @@ async function watchOnce() {
 
 async function cmdServe() {
   serving = true;
+  const logErr = console.error; // timestamp the launchd log
+  console.error = (...a) => logErr(new Date().toISOString(), ...a);
   serveStartMtime = fs.statSync(SELF_PATH).mtimeMs;
   fs.mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
   fs.chmodSync(STATE_DIR, 0o700);

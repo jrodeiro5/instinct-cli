@@ -215,6 +215,9 @@ if (fs.existsSync(chromeBin)) {
         <div data-id="false_test_image_only_4">
           <img src="${png}" width="64" height="64" />
         </div>
+        <div data-id="false_own_no_class_6">
+          <div data-pre-plain-text="[12:04, 1/1/2026] Javier: "><span class="selectable-text">own message</span></div>
+        </div>
         <div class="message-out" data-id="3EB0_out_5">
           <div data-pre-plain-text="[12:03, 1/1/2026] Ana: ">
             <span class="selectable-text">[agy #42]\nOutgoing</span>
@@ -223,7 +226,8 @@ if (fs.existsSync(chromeBin)) {
       </div>
     `);
     const msgs = await readMsgs(page);
-    assert.equal(msgs.length, 5);
+    assert.equal(msgs.length, 6);
+    assert.equal(msgs[4].dir, 'out'); // own row without .message-out / true_ id
     assert.equal(msgs[0].text, '#42\nActual reply body');
     assert.equal(msgs[1].text, 'Full expanded text');
     assert.equal(msgs[2].text, '#42\nScreenshot attached');
@@ -233,7 +237,7 @@ if (fs.existsSync(chromeBin)) {
     assert.equal(msgs[3].dir, 'in');
     assert.equal(msgs[3].media?.length, 1);
     assert.ok(fs.existsSync(msgs[3].media[0]));
-    assert.equal(msgs[4].dir, 'out');
+    assert.equal(msgs[5].dir, 'out');
     savedMedia.push(...msgs[2].media, ...msgs[3].media);
   } finally {
     await browser.close();
