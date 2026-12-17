@@ -135,7 +135,15 @@ function die(msg, code = 1) { throw new CliError(msg, code); }
 // profile (developer.chrome.com/blog/remote-debugging-port); a separate --user-data-dir shows no prompt.
 // A pipe instead of a port: only serve, which launched it, can control it, and nothing listens on localhost.
 const PROFILE_DIR = path.join(os.homedir(), '.local/share/instinct-cli/chrome');
-const CHROME = process.env.INSTINCT_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME_CANDIDATES = [
+  '/Applications/Google Chrome Beta.app/Contents/MacOS/Google Chrome Beta',
+  '/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+];
+export function resolveChrome(env = process.env, exists = fs.existsSync) {
+  return env.INSTINCT_CHROME || CHROME_CANDIDATES.find((p) => exists(p)) || CHROME_CANDIDATES.at(-1);
+}
+const CHROME = resolveChrome();
 /** @type {import('puppeteer-core').Browser | null} */
 let shared = null;
 async function getBrowser() {

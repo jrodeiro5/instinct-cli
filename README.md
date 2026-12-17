@@ -25,7 +25,7 @@ It drives **WhatsApp Web in a dedicated Chrome profile** over the Chrome DevTool
 
 ## Install
 
-Requires Node 20+, Google Chrome and pnpm.
+Requires Node 20+, Google Chrome (or Chrome Beta/Canary — no Chrome MCP needed; `instinct` drives Chrome directly via `puppeteer-core`), and pnpm.
 
 ```sh
 git clone https://github.com/jrodeiro5/instinct-cli && cd instinct-cli
@@ -34,7 +34,7 @@ ln -s "$PWD/instinct.mjs" ~/.local/bin/instinct
 instinct serve            # first run: scan the QR (WhatsApp → Linked devices)
 ```
 
-To use another Chrome build, set `INSTINCT_CHROME=/path/to/chrome`.
+On macOS, if you also use Google Chrome daily, install Google Chrome Beta (`brew install --cask google-chrome@beta`) so `instinct` does not hijack Chrome's Dock icon or trigger Google's "browser may not be secure" login block. `instinct` automatically prefers Chrome Beta, then Canary, then stable Chrome; set `INSTINCT_CHROME=/path/to/chrome` to override.
 
 Tell Instinct once, in WhatsApp: *"When a message starts with [agent #tag], start your reply with #tag."*
 

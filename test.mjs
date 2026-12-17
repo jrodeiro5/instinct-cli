@@ -4,7 +4,7 @@ import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
 import { Client, StdioTransport, SKILLS_EXTENSION_ID } from '@prefecthq/fastmcp-ts/client';
 import puppeteer from 'puppeteer-core';
-import { findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, readMsgs, header, parsePre, isPaused, rateError, execCli } from './instinct.mjs';
+import { findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, readMsgs, header, parsePre, isPaused, rateError, execCli, resolveChrome } from './instinct.mjs';
 import { createMcpServer } from './mcp.mjs';
 
 const SKILL_CLIENT_OPTS = { capabilities: { extensions: { [SKILLS_EXTENSION_ID]: {} } } };
@@ -27,6 +27,10 @@ function freeLoopbackPort() {
 assert.equal(header('claude', '1295'), '[claude #1295]');
 assert.equal(header('agy', '#x'), '[agy #x]');
 assert.equal(header('claude'), '[claude]');
+assert.equal(resolveChrome({ INSTINCT_CHROME: '/custom/chrome' }, () => false), '/custom/chrome');
+assert.equal(resolveChrome({}, (p) => p.includes('Beta') || p.endsWith('Google Chrome')), '/Applications/Google Chrome Beta.app/Contents/MacOS/Google Chrome Beta');
+assert.equal(resolveChrome({}, (p) => p.includes('Canary') || p.endsWith('Google Chrome')), '/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary');
+assert.equal(resolveChrome({}, () => false), '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
 assert.ok(findSecret('my key sk-abcdefghijklmnopqrstuvwxyz123'));
 assert.ok(findSecret('token: abcdefgh12345')); // gitleaks:allow (fake fixture)
 assert.equal(findSecret('commit 3e8eecf7 on feat/enrich-org-368'), null);
@@ -184,7 +188,7 @@ await new Promise((resolve, reject) => {
 httpChild.kill();
 
 // DOM E2E test: readMsgs against headless Chrome with synthetic WhatsApp Web HTML fixture
-const chromeBin = process.env.INSTINCT_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const chromeBin = resolveChrome();
 if (fs.existsSync(chromeBin)) {
   const browser = await puppeteer.launch({ executablePath: chromeBin, headless: true, args: ['--no-sandbox'] });
   const savedMedia = [];
