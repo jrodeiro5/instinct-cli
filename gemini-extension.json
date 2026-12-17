@@ -1,7 +1,7 @@
 {
   "name": "instinct-cli",
   "description": "Talk to Instinct (WhatsApp assistant) from coding agents via CLI or FastMCP, through WhatsApp Web in a dedicated Chrome profile",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": {
     "name": "jrodeiro5"
   }

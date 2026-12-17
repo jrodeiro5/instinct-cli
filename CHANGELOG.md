@@ -4,6 +4,8 @@ All notable changes to `instinct-cli` are documented in this file.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-17
+
 ### Added
 - **`instinct mcp --http [--port N]`:** loopback-only FastMCP HTTP listener (default port 3791, path `/mcp`) alongside the existing stdio transport.
 - **Skills-over-MCP CI coverage:** `test.mjs` exercises `skills/list` and `skills/get` for the `instinct` skill over modern stdio and HTTP, and documents legacy-initialize rejection of skills RPCs.
