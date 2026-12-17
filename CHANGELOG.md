@@ -8,6 +8,11 @@ All notable changes to `instinct-cli` are documented in this file.
 - **`instinct mcp --http [--port N]`:** loopback-only FastMCP HTTP listener (default port 3791, path `/mcp`) alongside the existing stdio transport.
 - **Skills-over-MCP CI coverage:** `test.mjs` exercises `skills/list` and `skills/get` for the `instinct` skill over modern stdio and HTTP, and documents legacy-initialize rejection of skills RPCs.
 
+### Fixed
+- **Own messages read as incoming:** WhatsApp Web no longer marks own rows with `.message-out` or a `true_` id; in the 1:1 chat any author other than the chat name is now `dir: "out"` (#4).
+- **`wait --tag` ran to the full timeout on untagged replies:** it now stops 2 min after an untagged reply from the chat arrives and returns it with exit 3.
+- **Serve log timestamps:** `serve` prefixes its log lines with an ISO timestamp.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added
