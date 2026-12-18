@@ -4,6 +4,14 @@ All notable changes to `instinct-cli` are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
+### Added
+- **Automatic Chrome selection on macOS:** `instinct` now prefers Chrome Beta, then Chrome Canary, then stable Chrome. Set `INSTINCT_CHROME` to override the selection.
+
+### Docs
+- Clarified Chrome setup on macOS: Chrome MCP is not required, and Chrome Beta is recommended if you use stable Chrome day to day.
+
 ## [0.2.1] - 2026-12-17
 
 ### Added
