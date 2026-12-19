@@ -184,6 +184,13 @@ async function getBrowser() {
     console.error('instinct: Chrome closed, exiting so launchd restarts me');
     process.exit(1);
   });
+  // Right after launch the --app page still reports url "": wait for it, or withChat opens a second, full window.
+  await browser.waitForTarget((t) => t.type() === 'page' && isWhatsApp(t.url()), { timeout: 60_000 }).catch(() => {});
+  const pages = await browser.pages();
+  if (pages.some((p) => isWhatsApp(p.url()))) {
+    // Stray blank/restored tabs from older runs: this browser only ever shows WhatsApp.
+    for (const p of pages) if (!isWhatsApp(p.url())) await p.close().catch(() => {});
+  }
   shared = browser;
   return browser;
 }
@@ -194,7 +201,11 @@ async function withChat(fn, browser, { allowReload = true } = {}) {
   browser ??= await getBrowser();
   try {
     let page = (await browser.pages()).find((p) => isWhatsApp(p.url()));
-    if (!page) { page = await browser.newPage(); await page.goto('https://web.whatsapp.com/'); }
+    if (!page) {
+      // Reuse the --app window instead of newPage(), which opens a full browser window.
+      page = (await browser.pages())[0] ?? await browser.newPage();
+      await page.goto('https://web.whatsapp.com/');
+    }
     await page.waitForSelector('#pane-side', { timeout: 180_000 });
     if (!(await chatOpen(page))) {
       // WhatsApp dialogs ("What's new", notices) cover the chat list: Escape closes them and is a no-op otherwise
