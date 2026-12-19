@@ -21,4 +21,4 @@ Install [gitleaks](https://github.com/gitleaks/gitleaks) and [prek](https://gith
 
 ## Testing against WhatsApp
 
-There is no mock. Test with your own linked account, run `instinct serve`, and check `send`, `wait` and `read` by hand. Mind the rate limit: 30 messages in 24 h.
+There is no mock. Test with your own linked account, run `instinct serve`, and check `send`, `wait` and `read` by hand. Mind the rate limit: 60 messages in 24 h.

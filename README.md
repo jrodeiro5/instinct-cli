@@ -17,7 +17,7 @@ It drives **WhatsApp Web in a dedicated Chrome profile** over the Chrome DevTool
 
 - It only talks to Instinct: the chat name, number and username are constants, not settings. Before it sends anything, it checks that the open chat is Instinct.
 - It refuses to send anything that looks like a secret (API keys, tokens, JWTs, private keys, `password=`…).
-- Rate limit: one message every 20 s, at most 30 in 24 h.
+- Rate limit: one message every 20 s, at most 60 in 24 h.
 - Kill switch: type `#pause` in the chat from your phone to block every agent, and `#unpause` to resume.
 - Every message carries an `[agent #tag]` header, so you can tell who wrote it.
 - It aborts if you left a half-typed draft in the composer.

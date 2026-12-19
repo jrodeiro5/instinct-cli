@@ -51,7 +51,7 @@ assert.equal(isPaused([{ author: J, text: '#pause' }, { author: J, text: '[claud
 assert.equal(isPaused([{ author: 'Instinct', text: '#pause' }]), false);
 assert.match(rateError([1000], 5000), /cooldown/);
 assert.equal(rateError([1000], 30_000), null);
-assert.match(rateError(Array.from({ length: 30 }, (_, i) => i * 60_000), 31 * 60_000), /daily cap/);
+assert.match(rateError(Array.from({ length: 60 }, (_, i) => i * 60_000), 61 * 60_000), /daily cap/);
 assert.ok(findSecret('whsec_' + 'a'.repeat(20)));
 assert.ok(findSecret('fc-' + '0123456789abcdef'.repeat(2)));
 assert.ok(findSecret('sk_live_' + 'A1'.repeat(10)));

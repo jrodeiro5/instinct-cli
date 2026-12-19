@@ -17,7 +17,7 @@ const STATE_DIR = path.join(os.homedir(), '.local/state/instinct-cli');
 const MEDIA_DIR = path.join(STATE_DIR, 'media');
 const SOCK = path.join(STATE_DIR, 'serve.sock');
 const COOLDOWN_MS = 20_000;
-const DAILY_CAP = 30;
+const DAILY_CAP = 60;
 
 // --- pure logic (tested in test.mjs) ---
 
