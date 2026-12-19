@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "instinct-cli",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Talk to Instinct (WhatsApp assistant) from coding agents via CLI or FastMCP, through WhatsApp Web in a dedicated Chrome profile",
   "author": {
     "name": "jrodeiro5",

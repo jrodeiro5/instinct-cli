@@ -37,6 +37,7 @@ assert.equal(launchOpts.userDataDir, '/tmp/profile');
 assert.equal(launchOpts.pipe, true);
 assert.ok(launchOpts.ignoreDefaultArgs.includes('about:blank'));
 assert.ok(launchOpts.ignoreDefaultArgs.includes('--enable-automation'));
+assert.ok(launchOpts.args.includes('--disable-blink-features=AutomationControlled'));
 assert.ok(launchOpts.args.includes('--profile-directory=Default'));
 assert.ok(launchOpts.args.includes('--app=https://web.whatsapp.com/'));
 assert.ok(findSecret('my key sk-abcdefghijklmnopqrstuvwxyz123'));

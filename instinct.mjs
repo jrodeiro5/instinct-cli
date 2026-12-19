@@ -152,7 +152,7 @@ export function browserLaunchOptions(executablePath = CHROME, userDataDir = PROF
     defaultViewport: null,
     // Strip --enable-automation (banner) and about:blank (otherwise Chrome ignores --app and opens a full browser window).
     ignoreDefaultArgs: ['--enable-automation', 'about:blank'],
-    args: ['--no-first-run', '--no-default-browser-check', '--profile-directory=Default', '--app=https://web.whatsapp.com/'],
+    args: ['--no-first-run', '--no-default-browser-check', '--disable-blink-features=AutomationControlled', '--profile-directory=Default', '--app=https://web.whatsapp.com/'],
   };
 }
 const CHROME = resolveChrome();

@@ -34,7 +34,13 @@ ln -s "$PWD/instinct.mjs" ~/.local/bin/instinct
 instinct serve            # first run: scan the QR (WhatsApp → Linked devices)
 ```
 
-On macOS, for full isolation from your interactive browsers (Google Chrome, Chrome Beta, etc.), point `INSTINCT_CHROME` at **Google Chrome for Testing** (own Bundle ID `com.google.chrome.for.testing`, never hijacks Chrome's Dock icon or profiles). Otherwise, `instinct` automatically prefers Chrome Beta, then Canary, then stable Chrome.
+On macOS, for full isolation from your interactive browsers (Google Chrome, Chrome Beta, etc.), install **Google Chrome for Testing** (own Bundle ID `com.google.chrome.for.testing`, never hijacks Chrome's Dock icon or profiles) and point `INSTINCT_CHROME` at it:
+
+```sh
+pnpm dlx @puppeteer/browsers install chrome@stable --path ~/.local/share/instinct-cli/browser
+```
+
+Re-run that command periodically to keep the Chrome for Testing binary on the latest Chromium stable security release. Otherwise, `instinct` automatically prefers Chrome Beta, then Canary, then stable Chrome.
 
 Tell Instinct once, in WhatsApp: *"When a message starts with [agent #tag], start your reply with #tag."*
 

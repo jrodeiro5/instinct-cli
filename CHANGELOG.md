@@ -4,6 +4,12 @@ All notable changes to `instinct-cli` are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-19
+
+### Changed
+- Pass `--disable-blink-features=AutomationControlled` in `browserLaunchOptions` so `navigator.webdriver` is `false` on the dedicated CDP browser.
+- Documented the one-liner to install and refresh **Google Chrome for Testing** (`chrome@stable`) on macOS.
+
 ## [0.3.1] - 2026-12-19
 
 ### Fixed
