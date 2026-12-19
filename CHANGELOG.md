@@ -4,6 +4,16 @@ All notable changes to `instinct-cli` are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-19
+
+### Fixed
+- **True `--app` standalone window & explicit profile:** strip Puppeteer's default `about:blank` argument (which caused Chrome to ignore `--app=https://web.whatsapp.com/` and open a full browser window with tabs/toolbar/profile switcher) and pass `--profile-directory=Default`.
+- **Graceful shutdown (`SIGTERM` / `SIGINT` / auto-reload):** close the browser (`shared.close()`) and HTTP server cleanly before exiting so Chrome flushes `exit_type: "Normal"` and releases `SingletonLock` without leaving orphan `Local State.*` files.
+- **Watcher resilience:** fall back to `Escape` + DOM `.click()` when a non-dialog overlay `<div>` covers the chat item, and prevent the 30 s passive `watchOnce` poll from triggering destructive `page.goto(.../send?phone=...)` reloads (`net::ERR_ABORTED`).
+
+### Docs
+- Documented **Google Chrome for Testing** via `INSTINCT_CHROME` as the cleanest way to isolate Instinct on macOS without hijacking interactive Chrome/Beta profiles.
+
 ## [0.3.0] - 2026-12-18
 
 ### Added

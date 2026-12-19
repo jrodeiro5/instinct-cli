@@ -4,7 +4,7 @@ import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
 import { Client, StdioTransport, SKILLS_EXTENSION_ID } from '@prefecthq/fastmcp-ts/client';
 import puppeteer from 'puppeteer-core';
-import { findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, readMsgs, header, parsePre, isPaused, rateError, execCli, resolveChrome } from './instinct.mjs';
+import { findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, readMsgs, header, parsePre, isPaused, rateError, execCli, resolveChrome, browserLaunchOptions } from './instinct.mjs';
 import { createMcpServer } from './mcp.mjs';
 
 const SKILL_CLIENT_OPTS = { capabilities: { extensions: { [SKILLS_EXTENSION_ID]: {} } } };
@@ -31,6 +31,14 @@ assert.equal(resolveChrome({ INSTINCT_CHROME: '/custom/chrome' }, () => false), 
 assert.equal(resolveChrome({}, (p) => p.includes('Beta') || p.endsWith('Google Chrome')), '/Applications/Google Chrome Beta.app/Contents/MacOS/Google Chrome Beta');
 assert.equal(resolveChrome({}, (p) => p.includes('Canary') || p.endsWith('Google Chrome')), '/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary');
 assert.equal(resolveChrome({}, () => false), '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+const launchOpts = browserLaunchOptions('/custom/chrome', '/tmp/profile');
+assert.equal(launchOpts.executablePath, '/custom/chrome');
+assert.equal(launchOpts.userDataDir, '/tmp/profile');
+assert.equal(launchOpts.pipe, true);
+assert.ok(launchOpts.ignoreDefaultArgs.includes('about:blank'));
+assert.ok(launchOpts.ignoreDefaultArgs.includes('--enable-automation'));
+assert.ok(launchOpts.args.includes('--profile-directory=Default'));
+assert.ok(launchOpts.args.includes('--app=https://web.whatsapp.com/'));
 assert.ok(findSecret('my key sk-abcdefghijklmnopqrstuvwxyz123'));
 assert.ok(findSecret('token: abcdefgh12345')); // gitleaks:allow (fake fixture)
 assert.equal(findSecret('commit 3e8eecf7 on feat/enrich-org-368'), null);

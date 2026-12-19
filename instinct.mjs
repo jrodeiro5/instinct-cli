@@ -143,25 +143,53 @@ const CHROME_CANDIDATES = [
 export function resolveChrome(env = process.env, exists = fs.existsSync) {
   return env.INSTINCT_CHROME || CHROME_CANDIDATES.find((p) => exists(p)) || CHROME_CANDIDATES.at(-1);
 }
+export function browserLaunchOptions(executablePath = CHROME, userDataDir = PROFILE_DIR) {
+  return {
+    executablePath,
+    userDataDir,
+    headless: false,
+    pipe: true,
+    defaultViewport: null,
+    // Strip --enable-automation (banner) and about:blank (otherwise Chrome ignores --app and opens a full browser window).
+    ignoreDefaultArgs: ['--enable-automation', 'about:blank'],
+    args: ['--no-first-run', '--no-default-browser-check', '--profile-directory=Default', '--app=https://web.whatsapp.com/'],
+  };
+}
 const CHROME = resolveChrome();
 /** @type {import('puppeteer-core').Browser | null} */
 let shared = null;
+let shuttingDown = false;
+/** @type {import('node:http').Server | null} */
+let httpServer = null;
+
+async function shutdown(code = 0) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  try { httpServer?.close(); } catch {}
+  if (shared?.connected) {
+    // Let Chrome flush Preferences (exit_type: Normal) and release SingletonLock before exiting.
+    await Promise.race([shared.close().catch(() => {}), new Promise((r) => setTimeout(r, 5_000))]);
+  }
+  fs.rmSync(SOCK, { force: true });
+  process.exit(code);
+}
+
 async function getBrowser() {
   if (shared?.connected) return shared;
   if (!serving) die('serve is not running: start it with "instinct serve" (or its launchd agent)');
   fs.mkdirSync(PROFILE_DIR, { recursive: true, mode: 0o700 });
-  const browser = await puppeteer.launch({
-    executablePath: CHROME, userDataDir: PROFILE_DIR, headless: false, pipe: true, defaultViewport: null,
-    ignoreDefaultArgs: ['--enable-automation'], // hides the "controlled by automated test software" bar
-    args: ['--no-first-run', '--no-default-browser-check', '--app=https://web.whatsapp.com/'],
+  const browser = await puppeteer.launch(browserLaunchOptions(CHROME, PROFILE_DIR));
+  browser.on('disconnected', () => {
+    if (shuttingDown) return;
+    console.error('instinct: Chrome closed, exiting so launchd restarts me');
+    process.exit(1);
   });
-  browser.on('disconnected', () => { console.error('instinct: Chrome closed, exiting so launchd restarts me'); process.exit(1); });
   shared = browser;
   return browser;
 }
 let serving = false;
 
-async function withChat(fn, browser) {
+async function withChat(fn, browser, { allowReload = true } = {}) {
   const own = !browser;
   browser ??= await getBrowser();
   try {
@@ -172,12 +200,26 @@ async function withChat(fn, browser) {
       // WhatsApp dialogs ("What's new", notices) cover the chat list: Escape closes them and is a no-op otherwise
       if (await page.$('[role="dialog"]')) { await page.keyboard.press('Escape'); await new Promise((r) => setTimeout(r, 500)); }
       const item = await page.$(`#pane-side span[title="${CHAT}"]`);
-      // freshly linked profile, or the chat is buried in the list: open it by number (reloads WhatsApp, slower)
-      if (item) await item.click();
-      else { await page.goto(`https://web.whatsapp.com/send?phone=${NUMBER.replace(/\D/g, '')}`); await page.waitForSelector('#pane-side', { timeout: 180_000 }); }
+      if (item) {
+        try {
+          await item.click();
+        } catch {
+          // A non-dialog overlay/banner <div> can cover the click point: dismiss with Escape and click via DOM.
+          await page.keyboard.press('Escape');
+          await new Promise((r) => setTimeout(r, 300));
+          await item.evaluate((el) => /** @type {HTMLElement} */ (el).click());
+        }
+      } else if (allowReload) {
+        // freshly linked profile, or the chat is buried in the list: open it by number (reloads WhatsApp, slower)
+        await page.goto(`https://web.whatsapp.com/send?phone=${NUMBER.replace(/\D/g, '')}`);
+        await page.waitForSelector('#pane-side', { timeout: 180_000 });
+      } else {
+        return null;
+      }
       await page.waitForFunction(isOpenFn, { timeout: 30_000 }, CHAT, NUMBER, USERNAME).catch(() => {});
     }
     if (!(await chatOpen(page))) {
+      if (!allowReload) return null;
       const seen = await page.evaluate(() => [/** @type {HTMLElement | null} */ (document.querySelector('#main header span[dir="auto"]'))?.innerText,
         document.querySelector('#main footer [contenteditable="true"]')?.getAttribute('aria-label')]);
       die(`the open chat is not "${CHAT}" (${NUMBER}), found ${JSON.stringify(seen)}: aborting`);
@@ -444,8 +486,9 @@ async function watchOnce() {
   if (serveStartMtime && waiting.size === 0) {
     try {
       if (fs.statSync(SELF_PATH).mtimeMs !== serveStartMtime) {
-        console.error('instinct: source changed on disk, exiting so launchd restarts me');
-        process.exit(0);
+        console.error('instinct: source changed on disk, shutting down cleanly so launchd restarts me');
+        await shutdown(0);
+        return;
       }
     } catch {}
   }
@@ -454,7 +497,9 @@ async function watchOnce() {
   if (!page) return;
   // WhatsApp not loaded (QR, reload): skip instead of holding the lock up to 180 s in withChat, which starved send/read
   if (!(await page.$('#pane-side'))) return;
-  const msgs = await withLock(() => withChat(readMsgs, browser));
+  // Passive poll must not trigger page.goto(/send?phone=...) while WhatsApp is mid-reload (causes net::ERR_ABORTED).
+  const msgs = await withLock(() => withChat(readMsgs, browser, { allowReload: false }));
+  if (!msgs) return;
   const prev = seenIds.load();
   const seen = new Set(prev ?? msgs.map((m) => m.id)); // first pass: messages already there are not forwarded
   for (const m of msgs) {
@@ -483,6 +528,9 @@ async function cmdServe() {
     res.end(JSON.stringify(r));
   });
   server.requestTimeout = 0; server.timeout = 0;
+  httpServer = server;
+  process.once('SIGTERM', () => { console.error('instinct: SIGTERM received, shutting down cleanly'); void shutdown(0); });
+  process.once('SIGINT', () => { console.error('instinct: SIGINT received, shutting down cleanly'); void shutdown(0); });
   await getBrowser(); // opens the WhatsApp window; the first time, link it by scanning the QR code
   setInterval(() => watchTick().catch((e) => console.error(`instinct: watch: ${e.message}`)), 30_000);
   server.listen(SOCK, () => { fs.chmodSync(SOCK, 0o600); console.error(`instinct: serving on ${SOCK} (Ctrl-C to stop)`); });

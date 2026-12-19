@@ -1,6 +1,6 @@
 {
   "name": "instinct-cli",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Talk to Instinct (WhatsApp assistant) from coding agents, through WhatsApp Web in a dedicated Chrome profile",
   "license": "MIT",
   "type": "module",

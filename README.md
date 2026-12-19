@@ -9,7 +9,7 @@ It drives **WhatsApp Web in a dedicated Chrome profile** over the Chrome DevTool
 
 ## How it works
 
-- `instinct serve` launches its own Chrome (`--user-data-dir ~/.local/share/instinct-cli/chrome`, controlled through a pipe, no TCP port). Since Chrome 136, remote debugging is ignored on the default profile, so a separate profile is the [supported way](https://developer.chrome.com/blog/remote-debugging-port) and it never shows the "Allow remote debugging?" prompt.
+- `instinct serve` launches its own Chrome in `--app` mode (`--user-data-dir ~/.local/share/instinct-cli/chrome`, `--profile-directory=Default`, controlled through a pipe, no TCP port) as a standalone WhatsApp window without browser chrome. Since Chrome 136, remote debugging is ignored on the default profile, so a separate profile is the [supported way](https://developer.chrome.com/blog/remote-debugging-port) and it never shows the "Allow remote debugging?" prompt.
 - Every other command talks to `serve` over a Unix socket (mode 0600).
 - Every 30 s `serve` checks the Instinct chat. A message that starts with a `#tag` nobody is `wait`ing for is routed to the [Orca](https://github.com/stablyai/orca) terminal that opened that tag, or that sent as that agent. Anything else becomes a macOS notification. Everything lands in `instinct inbox`.
 
@@ -34,7 +34,7 @@ ln -s "$PWD/instinct.mjs" ~/.local/bin/instinct
 instinct serve            # first run: scan the QR (WhatsApp → Linked devices)
 ```
 
-On macOS, if you also use Google Chrome daily, install Google Chrome Beta (`brew install --cask google-chrome@beta`) so `instinct` does not hijack Chrome's Dock icon or trigger Google's "browser may not be secure" login block. `instinct` automatically prefers Chrome Beta, then Canary, then stable Chrome; set `INSTINCT_CHROME=/path/to/chrome` to override.
+On macOS, for full isolation from your interactive browsers (Google Chrome, Chrome Beta, etc.), point `INSTINCT_CHROME` at **Google Chrome for Testing** (own Bundle ID `com.google.chrome.for.testing`, never hijacks Chrome's Dock icon or profiles). Otherwise, `instinct` automatically prefers Chrome Beta, then Canary, then stable Chrome.
 
 Tell Instinct once, in WhatsApp: *"When a message starts with [agent #tag], start your reply with #tag."*
 
