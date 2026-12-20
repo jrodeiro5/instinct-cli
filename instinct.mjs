@@ -184,12 +184,13 @@ async function getBrowser() {
     console.error('instinct: Chrome closed, exiting so launchd restarts me');
     process.exit(1);
   });
-  // Right after launch the --app page still reports url "": wait for it, or withChat opens a second, full window.
+  // Right after launch the --app page still reports url "" (page.url() lags target().url() by seconds): wait for the
+  // target, and match pages by target().url(), or withChat opens a second window or reloads WhatsApp.
   await browser.waitForTarget((t) => t.type() === 'page' && isWhatsApp(t.url()), { timeout: 60_000 }).catch(() => {});
   const pages = await browser.pages();
-  if (pages.some((p) => isWhatsApp(p.url()))) {
+  if (pages.some((p) => isWhatsApp(p.target().url()))) {
     // Stray blank/restored tabs from older runs: this browser only ever shows WhatsApp.
-    for (const p of pages) if (!isWhatsApp(p.url())) await p.close().catch(() => {});
+    for (const p of pages) if (!isWhatsApp(p.target().url())) await p.close().catch(() => {});
   }
   shared = browser;
   return browser;
@@ -200,7 +201,7 @@ async function withChat(fn, browser, { allowReload = true } = {}) {
   const own = !browser;
   browser ??= await getBrowser();
   try {
-    let page = (await browser.pages()).find((p) => isWhatsApp(p.url()));
+    let page = (await browser.pages()).find((p) => isWhatsApp(p.target().url()));
     if (!page) {
       // Reuse the --app window instead of newPage(), which opens a full browser window.
       page = (await browser.pages())[0] ?? await browser.newPage();
@@ -405,7 +406,7 @@ async function cmdStatus() {
   const chromeConnected = Boolean(shared?.connected);
   if (shared?.connected) {
     try {
-      const page = (await shared.pages()).find((p) => isWhatsApp(p.url()));
+      const page = (await shared.pages()).find((p) => isWhatsApp(p.target().url()));
       if (page) {
         whatsappReady = Boolean(await page.$('#pane-side'));
         if (whatsappReady) open = await chatOpen(page);
@@ -504,7 +505,7 @@ async function watchOnce() {
     } catch {}
   }
   const browser = await getBrowser();
-  const page = (await browser.pages()).find((p) => isWhatsApp(p.url()));
+  const page = (await browser.pages()).find((p) => isWhatsApp(p.target().url()));
   if (!page) return;
   // WhatsApp not loaded (QR, reload): skip instead of holding the lock up to 180 s in withChat, which starved send/read
   if (!(await page.$('#pane-side'))) return;
