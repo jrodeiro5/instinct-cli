@@ -4,6 +4,11 @@ All notable changes to `instinct-cli` are documented in this file.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-20
+
+### Added
+- `send --image <file>` (repeatable) attaches PNG, JPEG, WebP or GIF images; the text goes as the caption. Images are pasted into the message box, because the attach menu's file chooser does not open under puppeteer.
+
 ### Security
 - Removed `instinct mcp --http`: the loopback listener had no authentication, so any local process or sandbox with loopback could send as the owner; stdio keeps the 0600-socket boundary.
 - Routes from `send --reply-to` expire after 24 h, so a `#tag` from Instinct can no longer reach a terminal that sent days ago; the Orca subject no longer carries raw third-party text.

@@ -74,6 +74,7 @@ instinct inbox                                        # what Instinct sent on it
 instinct status                                       # daemon, Chrome, WhatsApp, lock and quota health
 instinct mcp                                          # FastMCP stdio server (default)
 echo "long text" | instinct send --as codex -
+instinct send --as claude --image chart.png "caption"   # --image repeatable: png, jpg, webp, gif
 ```
 
 Exit codes: 1 error (including a leftover draft), 2 secret detected, 3 timeout, 4 rate limit, 5 paused, 6 sent but not seen in the chat (check by hand).

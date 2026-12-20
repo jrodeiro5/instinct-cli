@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { Client, StdioTransport, SKILLS_EXTENSION_ID } from '@prefecthq/fastmcp-ts/client';
 import puppeteer from 'puppeteer-core';
-import { agentProc, sessionId, sessionAlive, pidIsSession, isAgentHeader, findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, readMsgs, header, parsePre, isPaused, rateError, execCli, resolveChrome, browserLaunchOptions } from './instinct.mjs';
+import { agentProc, sessionId, sessionAlive, pidIsSession, isAgentHeader, findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, readMsgs, header, parsePre, isPaused, rateError, execCli, parseArgs, resolveChrome, browserLaunchOptions } from './instinct.mjs';
 import { createMcpServer } from './mcp.mjs';
 
 const SKILL_CLIENT_OPTS = { capabilities: { extensions: { [SKILLS_EXTENSION_ID]: {} } } };
@@ -13,6 +13,7 @@ const INSTINCT_SKILL_URI = 'skill://instinct/SKILL.md';
 
 
 
+assert.deepEqual(parseArgs(['send', '--image', '/a.png', '--as', 'claude', '--image', '/b.png', 'hi']).image, ['/a.png', '/b.png']);
 assert.equal(header('claude', '1295'), '[claude #1295]');
 assert.equal(header('agy', '#x'), '[agy #x]');
 assert.equal(header('claude'), '[claude]');
