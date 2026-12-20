@@ -2,7 +2,7 @@
 // @ts-check
 // instinct: talk to Instinct through WhatsApp Web in your own Chrome (CDP), with no unofficial client.
 import fs from 'node:fs';
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -36,7 +36,17 @@ export const findSecret = (text) => {
   return SECRET_PATTERNS.find((re) => re.test(t))?.source ?? null;
 };
 
-export const header = (as, tag) => `[${as}${tag ? ' #' + String(tag).replace(/^#/, '') : ''}]`;
+export const header = (as, tag, sid) => `[${as}${tag ? ' #' + String(tag).replace(/^#/, '') : ''}${sid ? ' ' + sid : ''}]`;
+
+// The Claude Code session that runs us: the nearest ancestor pid with ~/.claude/sessions/<pid>.json.
+// Its short id goes in the header, so a relieved session shows even when the tag stays (#2081).
+export function sessionId(pid = process.ppid, dir = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'sessions')) {
+  for (let i = 0; i < 12 && pid > 1; i++) {
+    try { return JSON.parse(fs.readFileSync(path.join(dir, `${pid}.json`), 'utf8')).sessionId?.slice(0, 8) ?? null; } catch {}
+    try { pid = Number(execFileSync('/bin/ps', ['-o', 'ppid=', '-p', String(pid)], { encoding: 'utf8' }).trim()); } catch { return null; }
+  }
+  return null;
+}
 
 // "[20:36, 12/8/2026] Instinct: " -> {time, date, author}
 export function parsePre(pre) {
@@ -367,7 +377,8 @@ async function cmdSend(o) {
   if (!serving && (body === '-' || (!body && !process.stdin.isTTY))) body = fs.readFileSync(0, 'utf8');
   body = body.trim();
   if (!body) die('empty message');
-  const text = `${header(o.as, o.tag)}\n${body}`;
+  const sid = typeof o.session === 'string' && /^[0-9a-f]{8}$/.test(o.session) ? o.session : null;
+  const text = `${header(o.as, o.tag, sid)}\n${body}`;
   const secret = findSecret(text);
   if (secret) die(`the message looks like it contains a secret (/${secret}/): not sent`, 2);
   return withLock(() => withChat(async (page) => {
@@ -572,6 +583,7 @@ async function run(argv) {
 }
 
 export async function execCli(argv) {
+  if (argv[0] === 'send' && !argv.includes('--session')) { const s = sessionId(); if (s) argv = [...argv, '--session', s]; }
   return (argv[0] && await viaServe(argv)) ?? await run(argv).catch((e) => ({ code: e.code ?? 1, err: e.message }));
 }
 

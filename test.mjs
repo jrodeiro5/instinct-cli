@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { Client, StdioTransport, SKILLS_EXTENSION_ID } from '@prefecthq/fastmcp-ts/client';
 import puppeteer from 'puppeteer-core';
-import { findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, readMsgs, header, parsePre, isPaused, rateError, execCli, resolveChrome, browserLaunchOptions } from './instinct.mjs';
+import { sessionId, isAgentHeader, findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, readMsgs, header, parsePre, isPaused, rateError, execCli, resolveChrome, browserLaunchOptions } from './instinct.mjs';
 import { createMcpServer } from './mcp.mjs';
 
 const SKILL_CLIENT_OPTS = { capabilities: { extensions: { [SKILLS_EXTENSION_ID]: {} } } };
@@ -14,6 +16,10 @@ const INSTINCT_SKILL_URI = 'skill://instinct/SKILL.md';
 assert.equal(header('claude', '1295'), '[claude #1295]');
 assert.equal(header('agy', '#x'), '[agy #x]');
 assert.equal(header('claude'), '[claude]');
+assert.equal(header('claude', 'atlas', '882dff1f'), '[claude #atlas 882dff1f]');
+assert.equal(isAgentHeader('[claude #atlas 882dff1f]\nx'), true);
+{ const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sid-')); fs.writeFileSync(path.join(d, `${process.pid}.json`), JSON.stringify({ sessionId: '882dff1f-f24a' }));
+  assert.equal(sessionId(process.pid, d), '882dff1f'); assert.equal(sessionId(process.pid, path.join(d, 'none')), null); fs.rmSync(d, { recursive: true }); }
 assert.equal(resolveChrome({ INSTINCT_CHROME: '/custom/chrome' }, () => false), '/custom/chrome');
 assert.equal(resolveChrome({}, (p) => p.includes('Beta') || p.endsWith('Google Chrome')), '/Applications/Google Chrome Beta.app/Contents/MacOS/Google Chrome Beta');
 assert.equal(resolveChrome({}, (p) => p.includes('Canary') || p.endsWith('Google Chrome')), '/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary');
