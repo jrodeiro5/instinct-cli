@@ -4,6 +4,13 @@ All notable changes to `instinct-cli` are documented in this file.
 
 ## [Unreleased]
 
+### Security
+- Removed `instinct mcp --http`: the loopback listener had no authentication, so any local process or sandbox with loopback could send as the owner; stdio keeps the 0600-socket boundary.
+- Routes from `send --reply-to` expire after 24 h, so a `#tag` from Instinct can no longer reach a terminal that sent days ago; the Orca subject no longer carries raw third-party text.
+- `#pause`/`#unpause` is remembered in `paused.json`, so the kill switch holds after the message scrolls out of the loaded DOM.
+- Secret filter normalizes NFKC and strips zero-width characters, adds `contraseña`/`clave` and the `glpat-`, `npm_`, `hf_`, `ya29.`, `rk_`, `xoxe-` prefixes.
+- The send lock is only broken after 400 s (worst case of `withChat`), not 120 s; serve logs when the open chat is not Instinct instead of silently not forwarding.
+
 ### Changed
 - Raised the daily send cap from 30 to 60 messages / 24 h; the 20 s cooldown still stops runaway loops.
 

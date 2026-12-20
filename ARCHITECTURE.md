@@ -78,7 +78,7 @@ sequenceDiagram
 | File | Role |
 | --- | --- |
 | `instinct.mjs` | Core CLI, Unix-socket daemon (`serve`), WhatsApp Web DOM reader/writer, guardrails |
-| `mcp.mjs` | Lazy-loaded FastMCP server (stdio default, optional `--http` on 127.0.0.1) exposing CLI tools and `skills/instinct` |
+| `mcp.mjs` | Lazy-loaded FastMCP server (stdio only) exposing CLI tools and `skills/instinct` |
 | `test.mjs` | Unit tests, MCP stdio/HTTP Skills-over-MCP tests, legacy stdio JSON-RPC smoke test, and headless Chrome DOM E2E test |
 | `skills/instinct/SKILL.md` | Agent skill instructions (local plugin + Skills over MCP) |
 | `version.txt` | Canonical version string verified against `package.json` and all plugin manifests |

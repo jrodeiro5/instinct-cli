@@ -11,7 +11,7 @@ It drives **WhatsApp Web in a dedicated Chrome profile** over the Chrome DevTool
 
 - `instinct serve` launches its own Chrome in `--app` mode (`--user-data-dir ~/.local/share/instinct-cli/chrome`, `--profile-directory=Default`, controlled through a pipe, no TCP port) as a standalone WhatsApp window without browser chrome. Since Chrome 136, remote debugging is ignored on the default profile, so a separate profile is the [supported way](https://developer.chrome.com/blog/remote-debugging-port) and it never shows the "Allow remote debugging?" prompt.
 - Every other command talks to `serve` over a Unix socket (mode 0600).
-- Every 30 s `serve` checks the Instinct chat. A message that starts with a `#tag` nobody is `wait`ing for is routed to the [Orca](https://github.com/stablyai/orca) terminal that opened that tag, or that sent as that agent. Anything else becomes a macOS notification. Everything lands in `instinct inbox`.
+- Every 30 s `serve` checks the Instinct chat. A message that starts with a `#tag` nobody is `wait`ing for is routed to the [Orca](https://github.com/stablyai/orca) terminal that opened that tag, or that sent as that agent, within the last 24 h. Anything else becomes a macOS notification. Everything lands in `instinct inbox`.
 
 ## Guardrails
 
@@ -73,7 +73,6 @@ instinct read -n 10 [--tag 1295]                      # last messages (JSON); sa
 instinct inbox                                        # what Instinct sent on its own
 instinct status                                       # daemon, Chrome, WhatsApp, lock and quota health
 instinct mcp                                          # FastMCP stdio server (default)
-instinct mcp --http [--port 3791]                     # same tools + Skills over MCP on 127.0.0.1 only
 echo "long text" | instinct send --as codex -
 ```
 
@@ -82,7 +81,7 @@ Exit codes: 1 error (including a leftover draft), 2 secret detected, 3 timeout, 
 ## Plugin & MCP
 
 - **Multi-harness skill:** `skills/instinct/SKILL.md` with manifests for Claude Code (`.claude-plugin/`), Codex (`.codex-plugin/`), Cursor (`.cursor-plugin/`), Gemini (`gemini-extension.json`), and generic `plugin.json`.
-- **FastMCP server (`instinct mcp`):** lazy-loaded adapter over `@prefecthq/fastmcp-ts` that delegates every tool call to `serve` (preserving all guardrails) and publishes `skills/instinct/SKILL.md` via Skills over MCP (SEP-2640). Stdio is the default transport for editor and agent subprocess wiring. Use `instinct mcp --http [--port N]` to listen on **127.0.0.1** only (default port **3791**, path `/mcp`). Skills over MCP needs a **modern MCP connection** (protocol `2026-07-28`, negotiated via `server/discover`); legacy `initialize`-only clients still get tools but receive `-32601` on `skills/list` and `skills/get`.
+- **FastMCP server (`instinct mcp`):** lazy-loaded adapter over `@prefecthq/fastmcp-ts` that delegates every tool call to `serve` (preserving all guardrails) and publishes `skills/instinct/SKILL.md` via Skills over MCP (SEP-2640). Stdio only: the old `--http` listener had no authentication, so any local process could send as you, which the 0600 socket prevents. Skills over MCP needs a **modern MCP connection** (protocol `2026-07-28`, negotiated via `server/discover`); legacy `initialize`-only clients still get tools but receive `-32601` on `skills/list` and `skills/get`.
 
 ## Documentation
 

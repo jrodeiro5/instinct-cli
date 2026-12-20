@@ -17,7 +17,6 @@ instinct wait --tag <id> --after <send-id> --timeout 600          # wait for Ins
 instinct read [-n 10] [--tag <id>]                                # read recent messages (saves inline images to media[])
 instinct inbox [-n 10]                                            # read unsolicited messages collected by the watcher
 instinct mcp                                                      # FastMCP stdio server (tools + Skills over MCP)
-instinct mcp --http [--port 3791]                                 # loopback HTTP MCP on 127.0.0.1 (Skills need 2026-07-28)
 ```
 
 ## Rules
