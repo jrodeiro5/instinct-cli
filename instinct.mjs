@@ -41,7 +41,24 @@ export const header = (as, tag, sid) => `[${as}${tag ? ' #' + String(tag).replac
 // The Claude Code session that runs us: the nearest ancestor pid with ~/.claude/sessions/<pid>.json.
 // Its short id goes in the header, so a relieved session shows even when the tag stays (#2081).
 const SESS_DIR = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'sessions');
-export function sessionId(pid = process.ppid, dir = SESS_DIR) {
+// Other harnesses export their id to the commands they run (checked in each binary, 2026-12-20).
+const HARNESS_ENV = ['CODEX_THREAD_ID', 'OPENCODE_SESSION_ID', 'PI_SESSION_ID', 'ANTIGRAVITY_CONVERSATION_ID'];
+const shortId = (s) => String(s).replace(/^ses_/, '').replace(/-/g, '').slice(0, 8);
+// The agent process that runs us: the nearest ancestor that is not a shell. Its pid + start (ps lstart, UTC)
+// say whether that agent is still alive when the reply arrives, for harnesses with no session file.
+export function agentProc(pid = process.ppid) {
+  for (let i = 0; i < 12 && pid > 1; i++) {
+    let out; try { out = execFileSync('/bin/ps', ['-o', 'ppid=,comm=', '-p', String(pid)], { encoding: 'utf8' }).trim(); } catch { return null; }
+    const [, ppid, comm] = /^(\d+)\s+(.*)$/.exec(out) || [];
+    if (!/(^|\/)-?(sh|bash|zsh|dash|env|login)$/.test(comm || '')) {
+      try { return { pid, start: execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { TZ: 'UTC' } }).trim() }; } catch { return null; }
+    }
+    pid = Number(ppid);
+  }
+  return null;
+}
+export function sessionId(pid = process.ppid, dir = SESS_DIR, env = process.env) {
+  for (const k of HARNESS_ENV) if (env[k]) return shortId(env[k]);
   for (let i = 0; i < 12 && pid > 1; i++) {
     try { return JSON.parse(fs.readFileSync(path.join(dir, `${pid}.json`), 'utf8')).sessionId?.slice(0, 8) ?? null; } catch {}
     try { pid = Number(execFileSync('/bin/ps', ['-o', 'ppid=', '-p', String(pid)], { encoding: 'utf8' }).trim()); } catch { return null; }
@@ -395,7 +412,9 @@ async function cmdSend(o) {
   if (!serving && (body === '-' || (!body && !process.stdin.isTTY))) body = fs.readFileSync(0, 'utf8');
   body = body.trim();
   if (!body) die('empty message');
-  const sid = typeof o.session === 'string' && /^[0-9a-f]{8}$/.test(o.session) ? o.session : null;
+  const sid = typeof o.session === 'string' && /^[0-9A-Za-z]{8}$/.test(o.session) ? o.session : null;
+  const apid = /^\d+$/.test(o['agent-pid'] || '') ? Number(o['agent-pid']) : null;
+  const astart = typeof o['agent-start'] === 'string' && /^[A-Z][a-z]{2} [A-Z][a-z]{2} [ \d]\d [\d:]{8} \d{4}$/.test(o['agent-start']) ? o['agent-start'] : null;
   const text = `${header(o.as, o.tag, sid)}\n${body}`;
   const secret = findSecret(text);
   if (secret) die(`the message looks like it contains a secret (/${secret}/): not sent`, 2);
@@ -418,7 +437,7 @@ async function cmdSend(o) {
     sends.push(Date.now()); saveSends(sends);
     const to = o['reply-to'];
     if (typeof to === 'string' && HANDLE_RE.test(to)) {
-      const r = routes.load(), v = { to, at: Date.now(), sid }; r[o.as] = v; if (o.tag && o.tag !== true) r[String(o.tag).replace(/^#/, '')] = v; routes.save(r);
+      const r = routes.load(), v = { to, at: Date.now(), sid, pid: apid, procStart: astart }; r[o.as] = v; if (o.tag && o.tag !== true) r[String(o.tag).replace(/^#/, '')] = v; routes.save(r);
     }
     const seen = new Set(before.map((m) => m.id));
     const first = lines[0];
@@ -518,7 +537,8 @@ function deliver(m) {
   const route = tag ? routes.load()[tag] : undefined;
   let to = Date.now() - (route?.at ?? 0) < ROUTE_TTL_MS ? route.to : undefined;
   // The tab outlives the session that asked: never hand a reply to whatever runs there now.
-  if (to && route.sid && !sessionAlive(route.sid)) { to = undefined; m = { ...m, text: `[sesión ${route.sid} cerrada, queda en inbox] ${m.text}` }; }
+  // Alive: a Claude session file holds the id (survives --resume), or the agent process that asked still runs.
+  if (to && route.sid && !sessionAlive(route.sid) && !(route.pid && route.procStart && pidIsSession(route))) { to = undefined; m = { ...m, text: `[sesión ${route.sid} cerrada, queda en inbox] ${m.text}` }; }
   const notify = () => execFile('/usr/bin/osascript', ['-e', 'on run argv', '-e', 'display notification (item 1 of argv) with title "Instinct"', '-e', 'end run', m.text.slice(0, 200)], done);
   const done = (e) => e && console.error(`instinct: could not deliver ${m.id}: ${e.message}`);
   // ponytail: a session resumed in another tab still gets the old tab; orca gives no tab->pid map to follow it
@@ -605,7 +625,11 @@ async function run(argv) {
 }
 
 export async function execCli(argv) {
-  if (argv[0] === 'send' && !argv.includes('--session')) { const s = sessionId(); if (s) argv = [...argv, '--session', s]; }
+  if (argv[0] === 'send' && !argv.includes('--session')) {
+    const s = sessionId(), a = agentProc();
+    if (s) argv = [...argv, '--session', s];
+    if (a) argv = [...argv, '--agent-pid', String(a.pid), '--agent-start', a.start];
+  }
   return (argv[0] && await viaServe(argv)) ?? await run(argv).catch((e) => ({ code: e.code ?? 1, err: e.message }));
 }
 
