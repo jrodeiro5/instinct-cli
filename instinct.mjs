@@ -40,12 +40,25 @@ export const header = (as, tag, sid) => `[${as}${tag ? ' #' + String(tag).replac
 
 // The Claude Code session that runs us: the nearest ancestor pid with ~/.claude/sessions/<pid>.json.
 // Its short id goes in the header, so a relieved session shows even when the tag stays (#2081).
-export function sessionId(pid = process.ppid, dir = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'sessions')) {
+const SESS_DIR = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'sessions');
+export function sessionId(pid = process.ppid, dir = SESS_DIR) {
   for (let i = 0; i < 12 && pid > 1; i++) {
     try { return JSON.parse(fs.readFileSync(path.join(dir, `${pid}.json`), 'utf8')).sessionId?.slice(0, 8) ?? null; } catch {}
     try { pid = Number(execFileSync('/bin/ps', ['-o', 'ppid=', '-p', String(pid)], { encoding: 'utf8' }).trim()); } catch { return null; }
   }
   return null;
+}
+// A session is alive while some live pid holds it; a dead one never comes back (resume keeps the id, a new one gets a new id).
+export function sessionAlive(sid, dir = SESS_DIR) {
+  let files = []; try { files = fs.readdirSync(dir).filter((f) => f.endsWith('.json')); } catch {}
+  for (const f of files) {
+    try {
+      const s = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+      if (!s.sessionId?.startsWith(sid)) continue;
+      try { process.kill(s.pid, 0); return true; } catch (e) { if (e.code === 'EPERM') return true; }
+    } catch {}
+  }
+  return false;
 }
 
 // "[20:36, 12/8/2026] Instinct: " -> {time, date, author}
@@ -400,7 +413,7 @@ async function cmdSend(o) {
     sends.push(Date.now()); saveSends(sends);
     const to = o['reply-to'];
     if (typeof to === 'string' && HANDLE_RE.test(to)) {
-      const r = routes.load(), v = { to, at: Date.now() }; r[o.as] = v; if (o.tag && o.tag !== true) r[String(o.tag).replace(/^#/, '')] = v; routes.save(r);
+      const r = routes.load(), v = { to, at: Date.now(), sid }; r[o.as] = v; if (o.tag && o.tag !== true) r[String(o.tag).replace(/^#/, '')] = v; routes.save(r);
     }
     const seen = new Set(before.map((m) => m.id));
     const first = lines[0];
@@ -498,7 +511,9 @@ function deliver(m) {
   fs.appendFileSync(inboxFile, JSON.stringify(m) + '\n', { mode: 0o600 });
   const tag = tagOf(m.text);
   const route = tag ? routes.load()[tag] : undefined;
-  const to = Date.now() - (route?.at ?? 0) < ROUTE_TTL_MS ? route.to : undefined;
+  let to = Date.now() - (route?.at ?? 0) < ROUTE_TTL_MS ? route.to : undefined;
+  // The tab outlives the session that asked: never hand a reply to whatever runs there now.
+  if (to && route.sid && !sessionAlive(route.sid)) { to = undefined; m = { ...m, text: `[sesión ${route.sid} cerrada, queda en inbox] ${m.text}` }; }
   const done = (e) => e && console.error(`instinct: could not deliver ${m.id}: ${e.message}`);
   if (to) execFile('/usr/local/bin/orca', ['orchestration', 'send', '--to', to, '--from', to, '--type', 'status',
     '--subject', `Instinct #${tag}`,
