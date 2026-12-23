@@ -167,6 +167,15 @@ const pausedFile = jsonFile('paused.json', false);
 const paused = (msgs) => { const p = isPaused(msgs); if (p !== null && p !== pausedFile.load()) pausedFile.save(p); return p ?? pausedFile.load(); };
 const ROUTE_TTL_MS = 86_400_000; // a route only lives a day after the send that opened it
 const inboxFile = path.join(STATE_DIR, 'inbox.jsonl');
+const trafficFile = path.join(STATE_DIR, 'traffic.jsonl');
+// Every tagged message to or from Instinct, once, so the owner can read what the agents said. Untagged chat is never written.
+// ceiling: rereads the file to skip known ids; rotate it if it ever grows past a few MB.
+export function traffic(entry, file = trafficFile) {
+  if (!entry.tag) return;
+  if (entry.id && fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes(`"id":${JSON.stringify(entry.id)}`)) return;
+  fs.appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n', { mode: 0o600 });
+}
+const trafficIn = (m) => traffic({ dir: 'in', bot: 'instinct', tag: tagOf(m.text), id: m.id, text: m.text });
 const waiting = new Set(); // tags with a wait in progress are not forwarded
 
 const lockDir = path.join(STATE_DIR, 'lock');
@@ -449,6 +458,7 @@ async function cmdSend(o) {
       .some((r) => !ids.includes(r.getAttribute('data-id')) && /** @type {HTMLElement} */ (r).innerText.includes(first)), { timeout: 15_000 }, [...seen], first)
       .catch(() => die('Enter pressed but the message does not show in the chat: check it by hand', 6));
     const sent = (await readMsgs(page)).filter((m) => !seen.has(m.id)).at(-1);
+    traffic({ dir: 'out', bot: 'instinct', agent: o.as, tag: o.tag && o.tag !== true ? String(o.tag).replace(/^#/, '') : null, id: sent?.id, text });
     return JSON.stringify({ sent: true, id: sent?.id, time: sent?.time });
   }));
 }
@@ -551,7 +561,7 @@ async function cmdWait(o) {
 }
 
 // the watcher does not forward what wait already returned
-const markSeen = (ms) => { const p = seenIds.load(); if (p) seenIds.save([...p, ...ms.map((m) => m.id)].slice(-500)); };
+const markSeen = (ms) => { ms.forEach(trafficIn); const p = seenIds.load(); if (p) seenIds.save([...p, ...ms.map((m) => m.id)].slice(-500)); };
 
 async function cmdInbox(o) {
   const lines = fs.existsSync(inboxFile) ? fs.readFileSync(inboxFile, 'utf8').trim().split('\n').filter(Boolean) : [];
@@ -559,6 +569,7 @@ async function cmdInbox(o) {
 }
 
 function deliver(m) {
+  trafficIn(m);
   fs.appendFileSync(inboxFile, JSON.stringify(m) + '\n', { mode: 0o600 });
   const tag = tagOf(m.text);
   const route = tag ? routes.load()[tag] : undefined;
