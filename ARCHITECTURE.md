@@ -25,7 +25,7 @@ flowchart LR
 
   subgraph Outputs["Local State & Routing"]
     MEDIA["Saved Screenshots (~/.local/state/instinct-cli/media/, 0600)"]
-    INBOX["inbox.jsonl + routes.json + seen.json"]
+    INBOX["inbox.jsonl + traffic.jsonl + routes.json + seen.json"]
     NOTIFY["Orca orchestration / macOS notification"]
   end
 

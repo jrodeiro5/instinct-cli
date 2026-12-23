@@ -4,6 +4,9 @@ All notable changes to `instinct-cli` are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- `traffic.jsonl` in the state dir (0600): every tagged message to or from Instinct, once, so the owner can read or forward what the agents said. Untagged chat is never written.
+
 ## [0.4.0] - 2026-12-20
 
 ### Added

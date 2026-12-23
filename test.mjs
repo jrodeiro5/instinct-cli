@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { Client, StdioTransport, SKILLS_EXTENSION_ID } from '@prefecthq/fastmcp-ts/client';
 import puppeteer from 'puppeteer-core';
-import { agentProc, sessionId, sessionAlive, pidIsSession, isAgentHeader, findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, readMsgs, header, parsePre, isPaused, rateError, execCli, parseArgs, resolveChrome, browserLaunchOptions } from './instinct.mjs';
+import { agentProc, sessionId, sessionAlive, pidIsSession, isAgentHeader, findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, readMsgs, header, parsePre, isPaused, rateError, execCli, parseArgs, resolveChrome, browserLaunchOptions, traffic } from './instinct.mjs';
 import { createMcpServer } from './mcp.mjs';
 
 const SKILL_CLIENT_OPTS = { capabilities: { extensions: { [SKILLS_EXTENSION_ID]: {} } } };
@@ -221,6 +221,13 @@ if (fs.existsSync(chromeBin)) {
     for (const f of savedMedia) fs.rmSync(f, { force: true });
   }
 }
+
+// The traffic log keeps tagged messages once, and never untagged ones.
+const trafficDir = fs.mkdtempSync(path.join(os.tmpdir(), 'instinct-traffic-')), trafficLog = path.join(trafficDir, 'traffic.jsonl');
+for (const e of [{ tag: 'a', id: '1', text: 'x' }, { tag: 'a', id: '1', text: 'x' }, { tag: null, id: '2', text: 'private' }]) traffic(e, trafficLog);
+assert.deepEqual(fs.readFileSync(trafficLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l).id), ['1']);
+assert.equal(fs.statSync(trafficLog).mode & 0o777, 0o600);
+fs.rmSync(trafficDir, { recursive: true });
 
 // Keep version.txt, package.json, plugin manifests, and MCP server version in sync
 const version = fs.readFileSync('version.txt', 'utf8').trim();
