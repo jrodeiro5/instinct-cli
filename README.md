@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.svg" alt="instinct-cli" height="96"></p>
+
 # instinct-cli
 
 Talk to [Instinct](https://instinct.com), the WhatsApp assistant, from coding agents (Claude Code, Codex, opencode…), and let Instinct talk back.
