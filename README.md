@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
+    <img src="assets/logo-light.png" alt="Instinct CLI" height="110">
+  </picture>
+</p>
+
 # instinct-cli
 
 Talk to [Instinct](https://instinct.com), the WhatsApp assistant, from coding agents (Claude Code, Codex, opencode…), and let Instinct talk back.
