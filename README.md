@@ -71,6 +71,10 @@ Tell Instinct once, in WhatsApp: *"When a message starts with [agent #tag], star
 
 If you close the WhatsApp window, `serve` exits and launchd restarts it.
 
+### Saving logins (optional)
+
+Instinct's "copy your new login" links are replaced with `[copy link hidden: …]` before any agent sees them. To store those logins in your password manager, set `INSTINCT_LOGIN_HANDLER` in the environment of `serve` to the absolute path of your own ES module. `instinct save-login <message id>` calls its default export with `(browser, url, options)`: the Puppeteer browser, the link and the parsed flags. It prints the returned object as JSON, so never return the password.
+
 ## Usage
 
 ```sh

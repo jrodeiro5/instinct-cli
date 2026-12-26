@@ -6,7 +6,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
 // Hardcoded on purpose: no environment variable can point the tool at another chat.
@@ -131,6 +131,14 @@ export const collectBurst = (msgs, seen, tag) => {
     return t === want || t === null;
   });
 };
+const COPY_LINK_RE = /(?:https?:\/\/)?app\.instinct\.com\/session\/vault\/copy\?[^\s<>"']+/g;
+/** @type {Map<string, string>} message id -> link; memory only, so agents never see the token */
+const copyLinks = new Map();
+// "Copy your new login" links open a password: every message goes through here before it reaches an agent, the inbox or traffic.jsonl.
+export function hideCopyLinks(id, text) {
+  return text.replace(COPY_LINK_RE, (l) => { copyLinks.set(id, l.replace(/^(?:https?:\/\/)?/, 'https://')); return `[copy link hidden: instinct save-login ${id}]`; });
+}
+export const copyLink = (id) => copyLinks.get(id);
 export const filterByTag = (msgs, tag) => {
   if (!tag || tag === true) return msgs;
   const want = String(tag).replace(/^#/, '');
@@ -363,7 +371,7 @@ export async function readMsgs(page) {
     // WhatsApp Web no longer marks own rows with .message-out or a true_ id: in this 1:1 chat, an author other than CHAT is us
     const d = dir === 'in' && parsed.author && parsed.author !== CHAT ? 'out' : dir;
     /** @type {{ id: string, dir: string, time: string | null, date: string | null, author: string | null, text: string, media?: string[] }} */
-    const msg = { id, dir: d, ...parsed, author: parsed.author ?? (d === 'in' ? CHAT : null), text: pickMessageText(spans, fallback) };
+    const msg = { id, dir: d, ...parsed, author: parsed.author ?? (d === 'in' ? CHAT : null), text: hideCopyLinks(id, pickMessageText(spans, fallback)) };
     if (imgSrcs.length) {
       const media = await saveMessageMedia(page, id, imgSrcs);
       if (media.length) msg.media = media;
@@ -563,6 +571,28 @@ async function cmdWait(o) {
 // the watcher does not forward what wait already returned
 const markSeen = (ms) => { ms.forEach(trafficIn); const p = seenIds.load(); if (p) seenIds.save([...p, ...ms.map((m) => m.id)].slice(-500)); };
 
+// Optional module of the owner, read from serve's environment only: default export (browser, url, options) => JSON-able result.
+// It opens the copy link and stores the login; the CLI itself never handles a password.
+const LOGIN_HANDLER = process.env.INSTINCT_LOGIN_HANDLER;
+let saving = false;
+async function cmdSaveLogin(o) {
+  const id = o._[1];
+  if (!LOGIN_HANDLER) die('save-login needs INSTINCT_LOGIN_HANDLER in the environment of serve (see README)');
+  if (!id) die('usage: instinct save-login <message id>');
+  if (saving) die('another save-login is running');
+  saving = true;
+  try {
+    const browser = await getBrowser();
+    // WhatsApp only renders the last few messages: fall back to the inbox
+    const m = (await withLock(() => withChat(readMsgs, browser))).find((x) => x.id === id) ?? JSON.parse(await cmdInbox({ n: 500 })).find((x) => x.id === id);
+    if (m) hideCopyLinks(id, m.text);
+    const url = copyLink(id);
+    if (!m || !isIncoming(m) || !url) die('no copy link from Instinct in that message');
+    const { default: handler } = await import(pathToFileURL(/** @type {string} */ (LOGIN_HANDLER)).href);
+    return JSON.stringify(await handler(browser, url, o));
+  } finally { saving = false; }
+}
+
 async function cmdInbox(o) {
   const lines = fs.existsSync(inboxFile) ? fs.readFileSync(inboxFile, 'utf8').trim().split('\n').filter(Boolean) : [];
   return '[' + lines.slice(-Number(o.n || 10)).join(',\n') + ']';
@@ -656,7 +686,7 @@ async function cmdServe() {
 async function run(argv) {
   const o = parseArgs(argv);
   /** @type {Record<string, (o: any) => Promise<string | undefined>>} */
-  const cmds = { send: cmdSend, read: cmdRead, wait: cmdWait, inbox: cmdInbox, status: cmdStatus };
+  const cmds = { send: cmdSend, read: cmdRead, wait: cmdWait, inbox: cmdInbox, status: cmdStatus, 'save-login': cmdSaveLogin };
   const cmd = cmds[o._[0]];
   if (!cmd) return { code: o._[0] ? 1 : 0, out: HELP };
   return { code: 0, out: await cmd(o) };
@@ -686,6 +716,7 @@ const HELP = `usage:
   instinct read [-n 10] [--tag <id>]                                latest messages (JSON, saves images to media/)
   instinct wait [--tag <id>] [--after <id>] [--timeout 600]          wait for the next reply
   instinct inbox [-n 10]                                            what Instinct sent with nobody waiting
+  instinct save-login <message id>                                  hand a hidden copy link to your own login handler (see README)
   instinct status                                                   daemon, WhatsApp, chat and rate-limit health
   instinct mcp                                                      FastMCP server over stdio
   instinct serve                                                    launch WhatsApp's Chrome and serve the other commands

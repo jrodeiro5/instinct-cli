@@ -16,6 +16,7 @@ instinct send --as <agent> [--tag <id>] "message"                 # send a tagge
 instinct wait --tag <id> --after <send-id> --timeout 600          # wait for Instinct's reply burst
 instinct read [-n 10] [--tag <id>]                                # read recent messages (saves inline images to media[])
 instinct inbox [-n 10]                                            # read unsolicited messages collected by the watcher
+instinct save-login <message-id>                                  # store a changed login from its hidden copy link (only if the owner set a handler)
 instinct mcp                                                      # FastMCP stdio server (tools + Skills over MCP)
 ```
 

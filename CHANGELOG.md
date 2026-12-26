@@ -5,6 +5,7 @@ All notable changes to `instinct-cli` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Instinct's "copy your new login" links are hidden from `read`, `wait`, `inbox` and `traffic.jsonl`. `save-login <message id>` hands one to an optional module of yours (`INSTINCT_LOGIN_HANDLER`), so the password never reaches an agent.
 - `traffic.jsonl` in the state dir (0600): every tagged message to or from Instinct, once, so the owner can read or forward what the agents said. Untagged chat is never written.
 
 ## [0.4.0] - 2026-12-20

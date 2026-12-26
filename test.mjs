@@ -5,8 +5,12 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { Client, StdioTransport, SKILLS_EXTENSION_ID } from '@prefecthq/fastmcp-ts/client';
 import puppeteer from 'puppeteer-core';
-import { agentProc, sessionId, sessionAlive, pidIsSession, isAgentHeader, findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, readMsgs, header, parsePre, isPaused, rateError, execCli, parseArgs, resolveChrome, browserLaunchOptions, traffic } from './instinct.mjs';
+import { agentProc, sessionId, sessionAlive, pidIsSession, isAgentHeader, findSecret, isWhatsApp, tagOf, isIncoming, matchReply, collectBurst, filterByTag, sanitizeMediaId, mediaExtFromMime, pickMessageText, readMsgs, header, parsePre, isPaused, rateError, execCli, parseArgs, resolveChrome, browserLaunchOptions, traffic, copyLink, hideCopyLinks } from './instinct.mjs';
 import { createMcpServer } from './mcp.mjs';
+
+{ const t = hideCopyLinks('A1', '#x listo: app.instinct.com/session/vault/copy?r=tok-123_x fin');
+  assert.equal(t, '#x listo: [copy link hidden: instinct save-login A1] fin'); assert.equal(copyLink('A1'), 'https://app.instinct.com/session/vault/copy?r=tok-123_x');
+  assert.equal(hideCopyLinks('A2', 'https://app.instinct.com/vault'), 'https://app.instinct.com/vault'); }
 
 const SKILL_CLIENT_OPTS = { capabilities: { extensions: { [SKILLS_EXTENSION_ID]: {} } } };
 const INSTINCT_SKILL_URI = 'skill://instinct/SKILL.md';
