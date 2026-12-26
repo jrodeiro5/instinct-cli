@@ -7,7 +7,6 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import puppeteer from 'puppeteer-core';
 
 // Hardcoded on purpose: no environment variable can point the tool at another chat.
 const CHAT = 'Instinct';
@@ -251,6 +250,7 @@ async function getBrowser() {
   if (shared?.connected) return shared;
   if (!serving) die('serve is not running: start it with "instinct serve" (or its launchd agent)');
   fs.mkdirSync(PROFILE_DIR, { recursive: true, mode: 0o700 });
+  const { default: puppeteer } = await import('puppeteer-core'); // only serve needs it: a static import doubles every client command's time
   const browser = await puppeteer.launch(browserLaunchOptions(CHROME, PROFILE_DIR));
   browser.on('disconnected', () => {
     if (shuttingDown) return;
